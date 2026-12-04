@@ -36,18 +36,18 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-003 — Defining competition scope, identity, and ordering
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Establish reliable inclusion, deduplication, coverage, and sorting rules from observed official schedule fields.
 - **Scope:** Confirm included football competitions/phases; choose a match identity rule grounded in source fields; define timezone handling, primary sort, and a stable tie-breaker.
 - **Expected files/areas:** Business rules and acceptance criteria in `specs/specification.md`; domain rules during implementation.
 - **Dependencies:** TASK-002.
 - **Acceptance criteria:**
-  - [ ] Included official football categories are enumerated.
-  - [ ] The unique official event-unit code is selected as the internal match identity, and repeated grid rows are reconciled against that inventory.
-  - [ ] The two rescheduled medal placeholders are either explicitly excluded from matches or handled according to an approved rule.
-  - [ ] Ordering and tie-breaking are deterministic and documented for schedule entries with equal or ambiguous times.
-  - [ ] Reconciliation can identify omissions and duplicates against an official schedule inventory.
-- **Tests and verification:** Review rules against the inspected schedule; later verify with classification, deduplication, coverage, and repeated-order tests.
+  - [x] Both men's and women's football categories are included: 32 men's and 26 women's finished fixtures.
+  - [x] Use the unique official event-unit code as fixture identity; 58 finished entries reconcile against the grid by timestamp/category counts across 37 groups.
+  - [x] The two `VICTMEDAL` entries marked `RESCHEDULED` with no teams are excluded, leaving 58 finished match records.
+  - [x] Sort by the instant represented by the official timestamp, then by event-unit code ascending for equal instants.
+  - [x] Define coverage reconciliation by internal event-unit code: every eligible code from the official inventory must appear exactly once, and no ineligible code may appear.
+- **Tests and verification:** Source reconciliation was checked in headed Playwright: 58 FBL grid rows and 58 finished two-team event units produce the same 37 timestamp/category group counts with no mismatches. The exact-code coverage and sorting rules are now approved; implementation tests must verify those rules against official source data.
 - **Requirement traceability:** FR-004, FR-006, NFR-001, NFR-002.
 
 ### TASK-004 — Defining field mapping and incomplete-record behavior
@@ -173,7 +173,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ## Milestones
 
-1. **Contract and source-discovery gate:** TASK-001 and TASK-002 complete; confirm access in the selected runtime and resolve category, placeholder, and field-mapping rules before integration.
+1. **Contract and source-discovery gate:** TASK-001 and TASK-002 complete; confirm access in the selected runtime and resolve field-mapping rules before integration.
 2. **Approved data rules:** TASK-003 and TASK-004 complete.
 3. **Application and core generation:** TASK-005 through TASK-007 complete.
 4. **Review and export:** TASK-008 and TASK-009 complete.
@@ -182,7 +182,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 ## Blockers and decisions
 
 - The specified page and observed official football/detail resources load in headed Playwright, but standard clients/headless Chromium returned 403. Access from the selected application runtime is not yet verified.
-- The detailed start list contains 58 finished fixtures and two rescheduled medal placeholders without teams. The grid feed repeats 21 rows, so reconciliation must use the unique event-unit codes from the detailed official data.
-- The inspected result JSON covers scores, scorers/assists, teams, coaches, and athletes; formation is rendered by the official Start List view but was not a field in the result JSON. Home/away mapping, placeholder handling, scorer minute/type conversions, DOM extraction of formation, competition/round labels, and missing-field behavior remain undecided.
+- Approved scope is 58 finished fixtures across both categories (32 men's, 26 women's); exclude the two rescheduled medal placeholders with no teams. Reconcile and identify fixtures by unique official event-unit code because the grid feed repeats rows.
+- The inspected result JSON covers scores, scorers/assists, teams, coaches, and athletes; formation is rendered by the official Start List view but was not a field in the result JSON. Home/away mapping, scorer minute/type conversions, DOM extraction of formation, competition/round labels, and missing-field behavior remain undecided.
 - Angular with TypeScript is a proposal only; confirm before scaffolding.
 - The bonus API comparison is excluded unless separately approved and API details are supplied.
