@@ -101,7 +101,7 @@ No separate throughput, availability, supported-browser, or retention targets ar
 - Compare generated internal event-unit codes against the eligible official inventory: every eligible code must appear exactly once, with no ineligible codes.
 - Sort fixtures by the instant represented by the official kickoff timestamp (respecting its explicit offset), ascending; break equal-time ties by event-unit code in ascending lexical order. Do not use browser-local display time for ordering.
 - Identical input must produce identical output, including order.
-- An unavailable source value must not be invented. How the tool handles a missing field needed by the sample structure remains an open product decision.
+- An unavailable source value must not be invented. Mark records missing required source data as incomplete and apply the approved full/partial export policy.
 
 ## 9. Data requirements
 

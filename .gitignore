@@ -9,6 +9,7 @@
 
 # Node modules and dependency files
 /node_modules/
+/collector/node_modules/
 
 # Environment files
 /.env

@@ -31,7 +31,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
   - [x] Headed Playwright Chromium loaded the specified schedule page and user-authorized same-site football/detail pages with their natural data requests; no custom headers or cookies were used. Standard clients/headless Chromium returning 403 are recorded as an access limitation.
   - [x] The grid feed, football-day units, start-list, and one result-detail payload are documented with actual field coverage and no guessed endpoint structure.
   - [x] The 58 finished event units, two empty rescheduled placeholders, repeated grid rows, rendered formation, and remaining output mapping questions are documented. No other source or application code was used; no standalone fixture was saved.
-- **Tests and verification:** In headed Playwright Chromium 159 (`headless: false`), the specified page and observed schedule/detail requests returned HTTP 200. The main-grid response contains 3,894 rows and 58 FBL rows (32 Men, 26 Women); 21 are repeated copies. The detailed start list contains 60 unique event-unit codes: 58 `FINISHED` entries (32 Men, 26 Women) and two `VICTMEDAL` placeholders with `RESCHEDULED` status and no teams. The inspected match response exposes schedule, score periods, play-by-play, teams, coaches, and athletes; its official Start List view renders formations, absent from the inspected result JSON. This was source discovery, not an application test. Runtime access must be revalidated in TASK-006 after framework selection.
+- **Tests and verification:** In headed Playwright Chromium 159 (`headless: false`), the specified page and observed schedule/detail requests returned HTTP 200. The main-grid response contains 3,894 rows and 58 FBL rows (32 Men, 26 Women); 21 are repeated copies. The detailed start list contains 60 unique event-unit codes: 58 `FINISHED` entries (32 Men, 26 Women) and two `VICTMEDAL` placeholders with `RESCHEDULED` status and no teams. The inspected match response exposes schedule, score periods, play-by-play, teams, coaches, and athletes; its official Start List view renders formations, absent from the inspected result JSON. This was source discovery, not an application test. In the later TASK-006 runtime probe, the Angular app fetched the grid, start-list, one day schedule, and one result JSON successfully; formation extraction is being implemented with the approved collector.
 - **Requirement traceability:** FR-003, FR-004, FR-006, FR-011.
 
 ### TASK-003 — Defining competition scope, identity, and ordering
@@ -82,18 +82,19 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-006 — Retrieving, parsing, and classifying schedule entries
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Implement the verified official-source adapter and parse/classify all in-scope football schedule entries.
-- **Scope:** Add the permitted transport and parser for the official schedule/day, start-list, and match-result resources; classify using verified metadata; preserve event-unit provenance; and, only if approved, extract formation from the rendered official Start List view.
-- **Expected files/areas:** `schedule-source`, `schedule-parser`, classification tests, and source adapter integration.
+- **Scope:** Add the permitted browser transport and parser for the official schedule/day, start-list, and match-result JSON resources; classify using verified metadata; preserve event-unit provenance; and add the approved local headed Playwright collector to extract team formations from the official Start List DOM.
+- **Expected files/areas:** `schedule-source`, `schedule-parser`, `collector/` service, classification/parser tests, and source adapter integration.
 - **Dependencies:** TASK-002, TASK-003, TASK-005.
 - **Acceptance criteria:**
-  - [ ] Retrieval uses only the approved official source and fails visibly on access or parse errors.
-  - [ ] Retrieval succeeds from the selected application runtime without bypassing access controls; otherwise integration remains blocked pending user direction.
-  - [ ] Only approved football categories are included; ambiguous/unrecognized entries are not silently discarded.
-  - [ ] Parser behavior uses the observed schedule, start-list, result JSON, and (if approved) rendered formation representation, not a guessed DOM/API format.
-  - [ ] Parsed entries retain enough provenance for review and reconciliation.
-- **Tests and verification:** Unit tests against provenance-backed official fixtures; tests for unsupported shape, non-football, ambiguous classification, and retrieval failure.
+  - [x] Retrieval uses only the approved official source and fails visibly on access or parse errors.
+  - [x] Schedule, start-list, day-schedule, and result JSON retrieval succeeds from the selected Angular runtime without bypassing access controls.
+  - [x] The local collector retrieves only official football detail pages in headed Playwright and extracts team-associated formation values from the observed `.formation-text` DOM; no custom headers, cookies, arbitrary URLs, or open proxy are used.
+  - [x] Only approved football categories are included; ambiguous/unrecognized entries are not silently discarded.
+  - [x] Parser behavior uses the observed schedule, start-list, result JSON, and rendered formation representation, not a guessed DOM/API format.
+  - [x] Parsed entries retain enough provenance for review and reconciliation.
+- **Tests and verification:** `npm test --prefix .\collector` passed (5 tests); `npm test --prefix .\web -- --watch=false` passed (7 tests); `npm run build --prefix .\web` passed; `git diff --check` passed. From the Angular origin in headed Playwright, all official JSON requests succeeded: 58 football grid rows, 58 finished start-list matches, 13 day schedules covering all 58 event units, and 58 result payloads. The local headed collector then processed all 58 official detail pages: 58 successes, 0 errors. No custom headers or cookies were used. A repeated formation label is associated positionally with each official team rather than rejected as ambiguous.
 - **Requirement traceability:** FR-003, FR-004, FR-006, FR-010.
 
 ### TASK-007 — Mapping records and enforcing completeness and determinism
@@ -173,7 +174,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ## Milestones
 
-1. **Contract and source-discovery gate:** TASK-001 and TASK-002 complete; confirm access in the selected runtime and resolve field-mapping rules before integration.
+1. **Contract and source-discovery gate:** TASK-001 and TASK-002 complete; JSON access is verified in the Angular runtime. The local formation collector is approved for TASK-006 integration.
 2. **Approved data rules:** TASK-003 and TASK-004 complete.
 3. **Application and core generation:** TASK-005 through TASK-007 complete.
 4. **Review and export:** TASK-008 and TASK-009 complete.
@@ -181,8 +182,8 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ## Blockers and decisions
 
-- The specified page and observed official football/detail resources load in headed Playwright, but standard clients/headless Chromium returned 403. Access from the selected application runtime is not yet verified.
+- The Angular runtime successfully fetched the official grid, start-list, one day schedule, and one result JSON; standard clients/headless Chromium returned 403 during discovery. The local headed Playwright collector is approved; the deployment target remains unspecified.
 - Approved scope is 58 finished fixtures across both categories (32 men's, 26 women's); exclude the two rescheduled medal placeholders with no teams. Reconcile and identify fixtures by unique official event-unit code because the grid feed repeats rows.
-- The inspected result JSON covers scores, scorers/assists, teams, coaches, and athletes; formation is rendered by the official Start List view but was not a field in the result JSON. Home/away mapping, scorer minute/type conversions, DOM extraction of formation, competition/round labels, and missing-field behavior remain undecided.
-- Angular with TypeScript is a proposal only; confirm before scaffolding.
+- The inspected result JSON covers scores, scorers/assists, teams, coaches, and athletes; formation is rendered by the official Start List view but was not a field in the result JSON. The `.formation-text` selector and team-order association were validated across all 58 eligible detail pages in TASK-006.
+- Angular with TypeScript, the web application format, and the local headed Playwright collector are approved. The deployment target remains unspecified.
 - The bonus API comparison is excluded unless separately approved and API details are supplied.
