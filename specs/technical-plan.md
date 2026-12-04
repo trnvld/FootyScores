@@ -5,7 +5,7 @@
 
 ## 1. Proposed solution
 
-Build a web application for QA engineers to load official schedule data, review football match records, and export JSON. The Angular app requests official JSON resources directly. The match-result JSON includes team formations in each team's `eventUnitEntries` under `eue_code: "FORMATION"`; the app maps these values by official team code. No separate browser automation or local collector is required. Do not generate Olympic match facts from `docs/example.json`; it is a LaLiga schema example only.
+Build a web application for QA engineers to load official schedule data, review football match records and the official JSON requests used to derive each record, and export JSON. The Angular app requests official JSON resources directly. The match-result JSON includes team formations in each team's `eventUnitEntries` under `eue_code: "FORMATION"`; the app maps these values by official team code. No separate browser automation or local collector is required. Do not generate Olympic match facts from `docs/example.json`; it is a LaLiga schema example only.
 
 Headed Playwright Chromium was used during source discovery to observe the official site's natural requests; standard clients and headless Chromium returned 403 for some discovery requests. The Angular runtime was subsequently verified to retrieve the official JSON feeds directly. An earlier inspection missed the nested formation entries in the result payload; the supplied result response and the saved official fixture show `FORMATION` values for both teams. The parser treats absent or ambiguous formation entries as incomplete match data rather than opening a detail page or silently inventing a value. The user has confirmed that each “endpoint” is one match JSON object shaped like `docs/example.json`, and multi-match export is a top-level JSON array; no API URL/path is required by this contract.
 
@@ -17,7 +17,7 @@ Proposed browser application with separated responsibilities:
 2. **Parser and classifier** — parses the observed schedule, event-unit, and match-result JSON; reads team formations from each result item's `eventUnitEntries`; identifies football entries using verified source fields and retains the source event-unit code as internal identity.
 3. **Validator and mapper** — validates required facts, maps only supported values into the sample's record shape, and reports unresolved/missing values according to the approved policy.
 4. **Ordering and coverage checks** — applies a documented stable order and supports reconciliation of processed matches against the official football schedule.
-5. **Review UI and JSON exporter** — presents the source facts and generated record, with explicit state feedback, and downloads the approved JSON export shape.
+5. **Review UI and JSON exporter** — presents the official source request URLs and source facts separately from each generated record, with explicit state feedback, and downloads the approved JSON export shape.
 
 Keep the domain transformation independent of browser components and network transport so it can be unit tested and the retrieval strategy can change without rewriting record mapping.
 
@@ -41,7 +41,7 @@ Proposed logical areas (adapt to the approved scaffold):
 - `schedule-source`: official-source transport and source provenance.
 - `schedule-parser`: parsing and football classification for the observed source format.
 - `match-model`: typed source-derived and generated-record models, validation, mapping, ordering, and coverage diagnostics.
-- `review`: loading/results/empty/error UI and source-data inspection.
+- `review`: loading/results/empty/error UI, source-data inspection, and per-match official-source request provenance.
 - `export`: serialization and download of the approved output container.
 - `tests`: unit, integration, and UI tests grouped by responsibility.
 
@@ -55,7 +55,7 @@ Do not create these directories until implementation is approved.
 - **Football classifier:** relies on verified schedule metadata, not guesses based on team names.
 - **Record mapper:** preserves the sample's keys and nesting; does not add a match ID or URL field unless the contract is changed and approved.
 - **Completeness/coverage reporter:** distinguishes fully mapped records from incomplete or unclassified entries; apply the approved incomplete-record and export policy.
-- **Results view:** shows match data alongside generated output and supports inspecting the source facts.
+- **Results view:** shows the exact official JSON request URLs used for each match above its generated output, labels them as source requests, and supports inspecting the source facts. Do not mix these URLs into the output object or export.
 - **JSON exporter:** serializes only according to the agreed top-level output shape and missing-field policy.
 
 ## 6. Data model and persistence
@@ -64,6 +64,7 @@ Keep three conceptual forms separate:
 
 - **Source entry:** raw or parsed facts as supplied by the official schedule, with enough provenance to trace a result to its source entry.
 - **Normalized match candidate:** typed facts used for classification, ordering, and mapping. No unavailable fact is inferred.
+- **Request provenance:** the exact official JSON request URLs used for each match (`grid`, `startList`, applicable `daySchedule`, and `result`), retained for UI review only.
 - **Generated record:** exactly the approved `docs/example.json` field structure; no invented endpoint path or extra identity property.
 
 No persistent storage or database is proposed. Keep fetched and derived data in application memory for the active session; export remains user-initiated.
@@ -96,6 +97,7 @@ The output sample has no match-identifier field or null/omission convention. Use
 - Require every sample field except optional `scorers[].assist`; emit no extra identity, status, or completeness properties.
 - Keep incomplete source-derived candidates reviewable. Full export requires all 58 eligible records to be complete; partial export contains complete records only, clearly reports coverage in the interface, and does not add metadata to the JSON array.
 - The event-unit code is for internal identity/coverage only; the sample record has no match-identifier field. No API URL or route template has been specified.
+- Display source-request provenance separately from the generated object and exported array; do not infer a FootyScores API request URL or method from the response example.
 - Sort by the instant represented by the official kickoff timestamp, respecting its explicit offset, ascending; break ties by event-unit code in ascending lexical order. Do not use browser-local display time.
 - The bonus API comparison is deferred until the tested API's URL, authentication, and comparison contract are supplied and the feature is approved.
 
@@ -112,6 +114,7 @@ Distinct user-visible outcomes:
 - **Empty:** a successful, valid load contains no football matches.
 - **Error:** retrieval or parsing failed; do not present this as an empty successful result.
 - **Incomplete/ambiguous:** show the match, its available source facts, and missing/ambiguous required fields. Full export is available only when all 58 eligible matches are complete; otherwise, allow an explicitly labelled partial export of complete records with included/excluded counts and event-unit codes. Do not insert `null`, empty-string, or invented field values.
+- **Source provenance:** show the official JSON request URLs used for each match above its output in the review UI, separate from the output object and JSON export.
 
 All transient state is held in memory. The ordering algorithm and stable tie-breaker are approved as documented above.
 
@@ -146,7 +149,7 @@ All transient state is held in memory. The ordering algorithm and stable tie-bre
 - **Determinism tests:** identical captured source input yields identical output and ordering.
 - **Coverage/deduplication tests:** compare the set of generated internal event-unit codes against the eligible official inventory; assert every eligible code occurs exactly once and no ineligible code is emitted.
 - **Error tests:** retrieval failure, malformed source, empty results, missing fields, and unsupported source shape.
-- **UI/export tests:** trigger load, inspect source and generated record, verify loading/empty/error states, and validate exported JSON against the approved contract.
+- **UI/export tests:** trigger load, inspect source requests, source facts, and generated record; verify loading/empty/error states; assert source URLs do not alter the exported JSON; and validate exported JSON against the approved contract.
 - **API-comparison tests:** only if the bonus is approved and the API contract is available.
 
 The Angular workspace provides `npm start`, `npm run build`, and `npm test` scripts in `web/package.json`. Verified from the repository root with `npm ci --prefix .\web`, `npm run build --prefix .\web`, and `npm test --prefix .\web -- --watch=false`; all completed successfully.

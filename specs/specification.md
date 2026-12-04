@@ -8,6 +8,7 @@
 FootyScores is a QA-facing tool for generating and reviewing reference match records for the Paris 2024 Olympic football competition. Records are to be derived from the official Olympic competition schedule and follow the structure shown in `docs/example.json`. The intended output supports automated validation of the FootyScores API.
 
 The user has confirmed that each generated “API endpoint” is a match JSON object with the structure shown in `docs/example.json`, not a URL or route. The user has also confirmed that exporting multiple matches uses a top-level JSON array.
+For QA review, the interface will also show the official JSON request URLs used to build each match, separately from the generated object; these source URLs are not part of the match schema or export.
 
 ## 2. Problem and goals
 
@@ -18,6 +19,7 @@ Goals:
 - Include all and only football matches in the Paris 2024 Olympic Games competition schedule.
 - Generate consistent records that match the sample's structure.
 - Make generated records easy to inspect and export.
+- Make the official source requests behind each generated record transparent to QA.
 - Keep output reproducible and visibly report missing or unusable source data.
 
 ## 3. Target users
@@ -32,6 +34,7 @@ Goals:
 - Identification and processing of football matches only.
 - Generated match records conforming to the structure in `docs/example.json`.
 - Visual review of matches, generated records/endpoints, and source match data.
+- Display the official JSON request URLs used to construct each match, separately from its generated record.
 - JSON export suitable for automated tests.
 - Deterministic output and clear loading, empty, and error states.
 - Documentation of retrieval/parsing, ordering, and assumptions or source-data limitations.
@@ -42,13 +45,14 @@ Goals:
 - Automatically comparing results against the tested API; this is a bonus and requires additional API details.
 - Using fabricated match data or silently substituting another data source.
 - Defining an API URL/path; the approved output is a match JSON object, not a request URL.
+- Including a FootyScores API request descriptor in a generated record or export; a separate UI descriptor is deferred until an authoritative API contract exists.
 - Application implementation during this discovery/specification stage.
 
 ## 5. User journeys and workflows
 
 1. A QA engineer opens the tool and initiates loading and generation.
 2. The tool retrieves schedule data from the specified official source and processes football matches.
-3. The user reviews the generated entries and the source match data used to create each entry.
+3. The user reviews each generated entry, its source match data, and the official JSON request URLs used to create it.
 4. The user exports the generated results as JSON for automated testing.
 5. If data cannot be retrieved or processed, the tool clearly reports the state rather than presenting incomplete results as complete.
 
@@ -68,6 +72,7 @@ Goals:
 | FR-010 | Show loading, empty, and error states clearly. | Must | Loading, a valid empty result, and retrieval/parsing failure each have distinguishable user-visible states; failures are not represented as a successful complete result. | Assignment, “User Experience” |
 | FR-011 | Document the data retrieval/parsing method, output ordering, and assumptions about missing or inconsistent schedule data. | Must | Project documentation answers all three topics and identifies unresolved behavior rather than presenting it as settled. | Assignment, “Submission Requirements” |
 | FR-012 | Optionally compare generated JSON with the tested API. | Bonus | Only included if separately approved and API access details are supplied; comparison results and failures must be distinguishable. | Assignment, “Bonus” |
+| FR-013 | Show the official source JSON request URLs used to build each generated match. | Must | Above each match JSON, the review UI shows the actual `grid`, `startList`, applicable `daySchedule`, and `result` request URLs separately from the generated match object; these URLs are not added to the object or exported array. | User-requested addition to TASK-011 |
 
 ## 7. Non-functional requirements
 
@@ -95,6 +100,7 @@ No separate throughput, availability, supported-browser, or retention targets ar
 - Map the official `FINISHED` status to `FT` in the generated record, matching the sample's status convention.
 - Map `venue.name` and `venue.city` from the official match's venue name and location label, preserving the source values.
 - Keep all eligible matches and available source facts reviewable, even when some match records are incomplete.
+- Show only official JSON requests actually used to retrieve source data; do not present an unrequested page link such as `detailPage` as a fetched request.
 - Enable a full 58-match export only when every required field is available. If some matches are incomplete, allow a clearly labelled partial export containing complete records only, and report the included/excluded counts and excluded event-unit codes. Never fill missing required fields with `null`, empty strings, or invented values.
 - The output record structure is derived from the literal JSON shape in `docs/example.json`; its LaLiga values are sample data and must not be reused as Olympic match data.
 - Each generated endpoint is one match JSON object; the exported collection is a top-level array.
@@ -106,6 +112,10 @@ No separate throughput, availability, supported-browser, or retention targets ar
 ## 9. Data requirements
 
 The example's JSON object shape defines each generated endpoint, and the approved export is a top-level array of those objects.
+
+### Source-request provenance in the review UI
+
+For each displayed match, show the actual official JSON request URLs used to retrieve its source data (`grid`, `startList`, the applicable `daySchedule`, and `result`) above the generated JSON. Clearly label these as official-source requests, not requests to the FootyScores API. Keep the provenance display outside the generated match object and exported JSON array so the `docs/example.json` response shape remains unchanged.
 
 ### Source investigation
 

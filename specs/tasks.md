@@ -168,37 +168,38 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (5 files, 23 tests); `npm run build --prefix .\web` passed; targeted `npx prettier --check` passed; `git diff --check` passed. The new fixture-to-export integration test parses official source data, generates and reviews the record in the UI, and verifies the downloaded top-level JSON array. The official fixture and user-supplied payload confirm both formation values for Argentina–Morocco. Formation coverage across all 58 result payloads has not been revalidated after switching to direct JSON parsing; missing or ambiguous values remain explicitly incomplete. A direct external fetch of the known result URL returned HTTP 403, so no live request workaround or browser-based run was attempted. Existing semantic UI tests cover native buttons and status/error announcements; no separate screen-reader or automated axe audit is configured.
 - **Requirement traceability:** All approved functional and non-functional requirements.
 
-### TASK-011 — Documenting retrieval, ordering, assumptions, and limitations
+### TASK-011 — Showing source requests and API request descriptors
+
+- **Status:** Blocked (target API descriptor; source-request visibility is actionable)
+- **Goal:** Let QA distinguish the official-source requests used to build each match from the target FootyScores API request descriptor.
+- **Scope:** Show the official JSON request URLs used for each match (`grid`, `startList`, its `daySchedule`, and `result`) above the generated match JSON in the review UI, using existing provenance data. Label these as source requests, not requests to the tested API; do not add them to the generated match object or export. Separately, show a target API request descriptor only after obtaining and approving its authoritative method, route template, and match-identifier/parameter mapping. Do not infer routes, methods, or descriptor shape from `docs/example.json`; keep any descriptor outside the match object and export.
+- **Expected files/areas:** Source provenance presentation, API contract documentation, match request-descriptor model/generator, review UI, and tests.
+- **Dependencies:** TASK-006, TASK-008, TASK-009, and TASK-010. An authoritative target API contract is additionally required only for the target API descriptor.
+- **Acceptance criteria:**
+  - [ ] Each match displays the exact official JSON source requests used to build it, separately from the generated response object.
+  - [ ] Source request provenance is not inserted into the generated match object or exported JSON array.
+  - [ ] If an authoritative target API contract becomes available, its method, route template, parameter mapping, and descriptor output shape are documented and approved before implementation.
+  - [ ] Target API descriptors follow the approved contract exactly; no URL or method is guessed.
+  - [ ] The UI clearly distinguishes source requests from any target API descriptor.
+  - [ ] Any target API descriptor is displayed separately from the match JSON and is not included in the export unless the output contract is separately approved and the specification updated.
+  - [ ] Tests verify source-request association and, when the target API contract is available, descriptor generation and deterministic match association.
+- **Tests and verification:** Verify displayed source URLs against existing provenance fields. Add contract-backed unit and UI/export tests for target descriptors only if the authoritative API contract is supplied.
+- **Requirement traceability:** FR-013. The required expected match JSON is generated and reviewable under FR-005/FR-007; `docs/example.json` defines its response shape but no target API request URL or HTTP method.
+
+### TASK-012 — Documenting retrieval, ordering, assumptions, and limitations
 
 - **Status:** Not started
-- **Goal:** Provide QA-facing documentation for reproducibility and safe use.
-- **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, export, and known limitations.
+- **Goal:** Provide final QA-facing documentation for reproducibility and safe use after the review workflow is established.
+- **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, export, and known limitations. Include the source-request display from TASK-011 and state explicitly that a target API request descriptor is unavailable until an authoritative API contract is provided.
 - **Expected files/areas:** Project documentation and approved workflow documents.
-- **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009.
+- **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009, and the source-request display portion of TASK-011. The missing target API contract does not block documenting the known behavior and limitation.
 - **Acceptance criteria:**
-  - [ ] Retrieval/parsing and source provenance are documented accurately.
-  - [ ] Ordering, mapping, and missing/inconsistent-data behavior match the implementation.
-  - [ ] Assumptions, access limitations, and unsupported fields are explicit.
+  - [ ] Retrieval/parsing, source provenance, and the TASK-011 source-request display are documented accurately.
+  - [ ] Ordering, mapping, output contract, and missing/inconsistent-data behavior match the implementation.
+  - [ ] Assumptions, access limitations, unsupported fields, and the unavailable target API request descriptor are explicit.
   - [ ] `docs/project-description.md` and `docs/example.json` remain unchanged.
-- **Tests and verification:** Review documentation against source behavior, approved contracts, and exported output.
-- **Requirement traceability:** FR-011.
-
-
-### TASK-012 — Generating per-match API request descriptors
-
-- **Status:** Blocked
-- **Goal:** Let QA review the API request target for each match in addition to its expected JSON response.
-- **Scope:** After completion of the main scope, obtain and document the authoritative API contract for the HTTP method, route template, and match identifier/parameter mapping. Then generate a request descriptor for each eligible match and expose it in the UI and export without changing the `docs/example.json` response-object schema. Do not infer routes, methods, or output shape from the response example.
-- **Expected files/areas:** API contract documentation, match request-descriptor model/generator, review UI, export, and tests.
-- **Dependencies:** TASK-009, TASK-010, TASK-011, and an authoritative API contract.
-- **Acceptance criteria:**
-  - [ ] The HTTP method, route template, parameter mapping, and descriptor output shape are documented from an authoritative API contract and approved.
-  - [ ] Each eligible match receives a descriptor that follows the documented contract exactly; no URL or method is guessed.
-  - [ ] The UI displays each descriptor alongside its corresponding match.
-  - [ ] Export includes descriptors in the explicitly approved shape while preserving the existing expected-response JSON schema.
-  - [ ] Tests verify descriptor generation and deterministic association with match records.
-- **Tests and verification:** Add contract-backed unit and UI/export tests; verify generated descriptors against the authoritative API contract.
-- **Requirement traceability:** Post-scope improvement; the original phrase “expected API endpoint” is ambiguous and `docs/example.json` does not define a request URL or method.
+- **Tests and verification:** Review documentation against source behavior, approved contracts, exported output, and the TASK-011 review UI.
+- **Requirement traceability:** FR-011 and documentation of FR-013; explicitly record that the target API request descriptor remains unavailable without an authoritative contract.
 
 ## Milestones
 
@@ -206,7 +207,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 2. **Approved data rules:** TASK-003 and TASK-004 complete.
 3. **Application and core generation:** TASK-005 through TASK-007 complete.
 4. **Review and export:** TASK-008 and TASK-009 complete.
-5. **Verified handoff:** TASK-010 and TASK-011 complete.
+5. **Documented handoff:** Complete the source-request display in TASK-011, then finish TASK-012 with the implemented behavior and any unresolved API-contract limitation documented.
 
 ## Blockers and decisions
 
@@ -214,5 +215,5 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - Approved scope is 58 finished fixtures across both categories (32 men's, 26 women's); exclude the two rescheduled medal placeholders with no teams. Reconcile and identify fixtures by unique official event-unit code because the grid feed repeats rows.
 - The supplied result JSON and saved fixture expose formations in each team's nested `eventUnitEntries`. Extraction is matched by official team code. The exact formation-field coverage across all 58 result payloads remains to be verified; missing values are shown as incomplete rather than fetched from rendered pages.
 - Angular with TypeScript and the web application format are approved. The deployment target remains unspecified.
-- `docs/project-description.md` uses the ambiguous phrase “expected API endpoint”; `docs/example.json` defines a match JSON response shape but provides no API route or HTTP method. TASK-012 is explicitly post-scope and blocked until the authoritative API contract and descriptor output shape are available.
+- The required expected match JSON is generated and reviewable under FR-005/FR-007; `docs/example.json` defines that response shape, not an API route or HTTP method. The target API request descriptor in TASK-011 is blocked until an authoritative API contract is supplied. This does not block displaying official-source requests or documenting that limitation in TASK-012.
 - The bonus API comparison is excluded unless separately approved and API details are supplied.
