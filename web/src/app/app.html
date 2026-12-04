@@ -136,6 +136,9 @@
             @if (exportFeedback(); as feedback) {
               <p role="status" aria-live="polite">{{ feedback }}</p>
             }
+            @if (nullFilledExportFeedback(); as feedback) {
+              <p role="status" aria-live="polite">{{ feedback }}</p>
+            }
           </div>
           @if (plan.kind === 'full') {
             <button class="primary-button" type="button" (click)="downloadExport()">
@@ -145,6 +148,27 @@
             <button class="primary-button" type="button" (click)="downloadExport()">
               Download partial JSON
             </button>
+          }
+          @if (nullFilledExportPlan(); as nullPlan) {
+            @if (nullPlan.kind === 'available') {
+              <button
+                class="primary-button null-filled-export-button"
+                type="button"
+                (click)="downloadNullFilledExport()"
+              >
+                Download all matches ({{ nullPlan.nullFilledCount }} with null values)
+              </button>
+            } @else {
+              @if (nullPlan.reason === 'no-eligible-matches') {
+                <p role="status">
+                  All-match JSON export is unavailable because there are no eligible matches.
+                </p>
+              } @else {
+                <p role="status">
+                  All-match JSON export is unavailable because schedule coverage is inconsistent.
+                </p>
+              }
+            }
           }
         </section>
       }
@@ -196,6 +220,32 @@
                 </h3>
                 <p>{{ selected.source.phase }} · {{ selected.source.kickoff }}</p>
                 <p>{{ selected.source.venue.name }} · {{ selected.source.venue.city }}</p>
+                <button
+                  class="primary-button match-download-button"
+                  type="button"
+                  [attr.aria-label]="
+                    'Download JSON for ' +
+                    selected.source.teams[0].name +
+                    ' vs ' +
+                    selected.source.teams[1].name
+                  "
+                  (click)="downloadMatchRecord(selected)"
+                >
+                  {{
+                    selected.status === 'complete'
+                      ? 'Download match JSON'
+                      : 'Download match JSON with null values'
+                  }}
+                </button>
+                @if (matchDownloadFeedbackFor(selected.eventUnitCode); as feedback) {
+                  <p
+                    class="match-download-feedback"
+                    [attr.role]="feedback.kind === 'error' ? 'alert' : 'status'"
+                    aria-live="polite"
+                  >
+                    {{ feedback.message }}
+                  </p>
+                }
               </header>
 
               <section
@@ -249,8 +299,8 @@
                 >
                   <h4 id="incomplete-heading">Record is incomplete</h4>
                   <p>
-                    Required data is missing or ambiguous. No generated record is available for this
-                    match.
+                    Required data is missing or ambiguous. The individual download is available, and
+                    unavailable fields will be written as null.
                   </p>
                   @if (selected.missingFields.length > 0) {
                     <h5>Missing required fields</h5>
@@ -270,6 +320,10 @@
                       }
                     </ul>
                   }
+                </section>
+                <section aria-labelledby="record-heading">
+                  <h4 id="record-heading">Generated record</h4>
+                  <pre class="json-panel">{{ selected.downloadRecord | json }}</pre>
                 </section>
               }
 

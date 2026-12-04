@@ -15,7 +15,7 @@ import {
   parseOfficialStartList,
 } from './schedule-source/official-source.parsers';
 
-function inventoryFromVerifiedFixture(): OfficialScheduleInventory {
+function inventoryFromVerifiedFixture(includeFormations = true): OfficialScheduleInventory {
   const startList = parseOfficialStartList(verifiedSource.startList);
   const day = parseOfficialDaySchedule(verifiedSource.day);
   const dayUnit = day.units[0];
@@ -45,7 +45,10 @@ function inventoryFromVerifiedFixture(): OfficialScheduleInventory {
     venue: { name: dayUnit.venue, city: dayUnit.location },
     teams: sourceMatch.teams,
     result,
-    formations: formationResult.formations,
+    formations: includeFormations ? formationResult.formations : null,
+    ...(!includeFormations
+      ? { formationError: 'The official result did not provide formation values' }
+      : {}),
     provenance: {
       grid: verifiedSource.source.gridUrl,
       startList: verifiedSource.source.startListUrl,
@@ -118,6 +121,24 @@ describe('FootyScores verified fixture-to-export flow', () => {
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
+    const individualDownloadButton = fixture.nativeElement.querySelector(
+      '.match-download-button:not(:disabled)',
+    ) as HTMLButtonElement;
+    individualDownloadButton.click();
+    fixture.detectChanges();
+
+    expect(blobs).toHaveLength(1);
+    const [singleMatchBlob] = blobs;
+    if (!singleMatchBlob) {
+      throw new Error('Expected the individual match export blob');
+    }
+    const singleMatchRecord = JSON.parse(await singleMatchBlob.text());
+    expect(Array.isArray(singleMatchRecord)).toBe(false);
+    expect(singleMatchRecord).toEqual(preview);
+    expect(fixture.nativeElement.querySelector('.match-download-feedback')?.textContent).toContain(
+      'Download started: paris-2024-football-',
+    );
+
     const exportButton = fixture.nativeElement.querySelector(
       '.export-panel .primary-button',
     ) as HTMLButtonElement;
@@ -125,12 +146,91 @@ describe('FootyScores verified fixture-to-export flow', () => {
     exportButton.click();
     fixture.detectChanges();
 
-    expect(createObjectURL).toHaveBeenCalledOnce();
-    expect(click).toHaveBeenCalledOnce();
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+    expect(click).toHaveBeenCalledTimes(2);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:verified-match-export');
-    expect(JSON.parse(await blobs[0].text())).toEqual([preview]);
+    expect(JSON.parse(await blobs[1].text())).toEqual([preview]);
     expect(fixture.nativeElement.querySelector('.export-panel')?.textContent).toContain(
       'Download started: 1 match records.',
+    );
+
+    const nullFilledExportButton = fixture.nativeElement.querySelector(
+      '.null-filled-export-button',
+    ) as HTMLButtonElement;
+    nullFilledExportButton.click();
+    fixture.detectChanges();
+
+    expect(createObjectURL).toHaveBeenCalledTimes(3);
+    const allMatches = JSON.parse(await blobs[2].text());
+    expect(allMatches).toHaveLength(58);
+    expect(allMatches[0]).toEqual(preview);
+    expect(
+      allMatches
+        .slice(1)
+        .every(
+          (record: { competition: { name: string | null }; status: string | null }) =>
+            record.competition.name === null && record.status === null,
+        ),
+    ).toBe(true);
+    expect(allMatches[1].competition.name).toBeNull();
+    expect(fixture.nativeElement.querySelector('.export-panel')?.textContent).toContain(
+      '58 eligible match records; 57 include unavailable values as null',
+    );
+  });
+
+  it('downloads an incomplete individual match with missing formation values set to null', async () => {
+    const inventory = inventoryFromVerifiedFixture(false);
+    const load = vi.fn().mockResolvedValue(inventory);
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [{ provide: OfficialScheduleSource, useValue: { load } }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const loadButton = fixture.nativeElement.querySelector(
+      '.load-panel .primary-button',
+    ) as HTMLButtonElement;
+    loadButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const downloadButton = fixture.nativeElement.querySelector(
+      '.detail-header .match-download-button',
+    ) as HTMLButtonElement;
+    expect(downloadButton.disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('.incomplete-panel')?.textContent).toContain(
+      'written as null',
+    );
+    expect(
+      fixture.nativeElement
+        .querySelector('#record-heading')
+        ?.parentElement?.querySelector('.json-panel')?.textContent,
+    ).toContain('"formation": null');
+
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn((blob: Blob) => {
+        blobs.push(blob);
+        return 'blob:incomplete-match';
+      }),
+      revokeObjectURL: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    downloadButton.click();
+    fixture.detectChanges();
+
+    const [downloadBlob] = blobs;
+    if (!downloadBlob) {
+      throw new Error('Expected the null-filled individual export blob');
+    }
+    const record = JSON.parse(await downloadBlob.text());
+    expect(record.teams.home).toBe('Argentina');
+    expect(record.lineups.home.formation).toBeNull();
+    expect(record.lineups.away.formation).toBeNull();
+    expect(record.lineups.home.startingXI).toHaveLength(11);
+    expect(fixture.nativeElement.querySelector('.match-download-feedback')?.textContent).toContain(
+      'Missing values were written as null',
     );
   });
 });

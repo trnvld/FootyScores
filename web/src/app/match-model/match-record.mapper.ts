@@ -11,12 +11,18 @@ import type {
   MatchRecordLineup,
   MatchRecordPlayer,
   MatchRecordScorer,
+  NullFilledMatchLineup,
+  NullFilledMatchPlayer,
+  NullFilledMatchScorer,
+  NullFilledMatchRecord,
 } from './match-record.models';
+import { toNullFilledMatchRecord } from './match-record.models';
 
 type SourceObject = Record<string, unknown>;
 
 interface ParsedLineup {
   lineup?: MatchRecordLineup;
+  nullFilledLineup: NullFilledMatchLineup;
   athletesByCode: ReadonlyMap<string, string>;
 }
 
@@ -25,6 +31,22 @@ interface ParsedGoal {
   sourceIndex: number;
 }
 
+interface ParsedNullFilledGoal {
+  scorer: NullFilledMatchScorer;
+  sourceIndex: number;
+}
+
+interface ParsedNullFilledPlayer {
+  order: number | undefined;
+  starter: boolean | null;
+  sourceIndex: number;
+  player: NullFilledMatchPlayer;
+}
+
+interface ParsedScorers {
+  complete?: readonly MatchRecordScorer[];
+  nullFilled: readonly NullFilledMatchScorer[] | null;
+}
 const MATCH_RECORD_KEYS = [
   'competition',
   'venue',
@@ -173,6 +195,7 @@ function mapLineup(
   const coach = readText(coachObject?.['name'], `${prefix}.coach`, missing);
 
   const players: Array<{ order: number; starter: boolean; player: MatchRecordPlayer }> = [];
+  const nullFilledPlayers: ParsedNullFilledPlayer[] = [];
   const orders = new Set<number>();
   for (const [index, rawPlayer] of (teamAthletes ?? []).entries()) {
     const playerPath = `${prefix}.roster[${index}]`;
@@ -194,11 +217,12 @@ function mapLineup(
     if (!eventEntries) {
       missing.add(`${playerPath}.status`);
     }
-    const starter =
-      eventEntries?.some((entry) => {
-        const eventEntry = sourceObject(entry);
-        return eventEntry?.['eue_code'] === 'STARTER' && eventEntry['eue_value'] === 'Y';
-      }) ?? false;
+    const starter = eventEntries
+      ? eventEntries.some((entry) => {
+          const eventEntry = sourceObject(entry);
+          return eventEntry?.['eue_code'] === 'STARTER' && eventEntry['eue_value'] === 'Y';
+        })
+      : null;
     const positionEntries =
       eventEntries?.filter((entry) => {
         const eventEntry = sourceObject(entry);
@@ -222,7 +246,8 @@ function mapLineup(
       order !== undefined &&
       number !== undefined &&
       name !== undefined &&
-      position !== undefined
+      position !== undefined &&
+      starter !== null
     ) {
       players.push({
         order,
@@ -230,11 +255,41 @@ function mapLineup(
         player: { name, number, position },
       });
     }
+    nullFilledPlayers.push({
+      order,
+      starter,
+      sourceIndex: index,
+      player: {
+        name: name ?? null,
+        number: number ?? null,
+        position: position ?? null,
+      },
+    });
   }
 
   players.sort((left, right) => left.order - right.order);
   const startingXI = players.filter(({ starter }) => starter).map(({ player }) => player);
   const bench = players.filter(({ starter }) => !starter).map(({ player }) => player);
+  nullFilledPlayers.sort(
+    (left, right) =>
+      (left.order ?? Number.POSITIVE_INFINITY) - (right.order ?? Number.POSITIVE_INFINITY) ||
+      left.sourceIndex - right.sourceIndex,
+  );
+  const startingXIIsComplete =
+    nullFilledPlayers.length === 0 ||
+    nullFilledPlayers.filter(({ starter }) => starter === true).length === 11;
+  const nullFilledStartingXI =
+    !teamAthletes ||
+    nullFilledPlayers.some(({ starter }) => starter === null) ||
+    !startingXIIsComplete
+      ? null
+      : nullFilledPlayers.filter(({ starter }) => starter).map(({ player }) => player);
+  const nullFilledBench =
+    !teamAthletes ||
+    nullFilledPlayers.some(({ starter }) => starter === null) ||
+    !startingXIIsComplete
+      ? null
+      : nullFilledPlayers.filter(({ starter }) => !starter).map(({ player }) => player);
   if (players.length === 0) {
     missing.add(`${prefix}.startingXI`);
     missing.add(`${prefix}.bench`);
@@ -249,6 +304,13 @@ function mapLineup(
   if (!team) {
     missing.add(`${prefix}.team`);
   }
+  const nullFilledLineup: NullFilledMatchLineup = {
+    team: mappedTeam ?? null,
+    formation: mappedFormation ?? null,
+    coach: coach ?? null,
+    startingXI: nullFilledStartingXI,
+    bench: nullFilledBench,
+  };
 
   if (
     mappedTeam === undefined ||
@@ -259,11 +321,12 @@ function mapLineup(
     teamAthletes.length === 0 ||
     players.length !== teamAthletes.length
   ) {
-    return { athletesByCode };
+    return { athletesByCode, nullFilledLineup };
   }
 
   return {
     athletesByCode,
+    nullFilledLineup,
     lineup: {
       team: mappedTeam,
       formation: mappedFormation,
@@ -306,14 +369,15 @@ function mapScorers(
   teams: readonly [OfficialSourceTeam | undefined, OfficialSourceTeam | undefined],
   rosters: readonly [ReadonlyMap<string, string>, ReadonlyMap<string, string>],
   missing: Set<string>,
-): readonly MatchRecordScorer[] | undefined {
+): ParsedScorers {
   if (!Array.isArray(playByPlay)) {
     missing.add('scorers');
-    return undefined;
+    return { nullFilled: null };
   }
   const events: SourceObject[] = [];
   collectPlayByPlayEvents(playByPlay, events);
   const goalEvents: Array<{ event: SourceObject; sourceIndex: number }> = [];
+  let scorerListIsAmbiguous = false;
 
   events.forEach((event, sourceIndex) => {
     const result = event['pbpa_Result'];
@@ -325,10 +389,12 @@ function mapScorers(
       (typeof result !== 'string' || result.trim() === '')
     ) {
       missing.add('scorers');
+      scorerListIsAmbiguous = true;
     }
   });
 
   const parsed: ParsedGoal[] = [];
+  const parsedNullFilled: ParsedNullFilledGoal[] = [];
   goalEvents.forEach(({ event, sourceIndex }, goalIndex) => {
     const path = `scorers[${goalIndex}]`;
     const minute = parseMinute(event['pbpa_When']);
@@ -365,12 +431,26 @@ function mapScorers(
 
     const player = getAthleteName(scorerEntries, `${path}.player`);
     let assist: string | undefined;
+    let nullFilledAssist: string | null | undefined;
     if (assistEntries.length > 1) {
       missing.add(`${path}.assist`);
+      nullFilledAssist = null;
     } else if (assistEntries.length === 1) {
       assist = getAthleteName(assistEntries, `${path}.assist`);
+      nullFilledAssist = assist ?? null;
     }
     const teamName = readText(team?.name, `${path}.team`, missing);
+
+    parsedNullFilled.push({
+      sourceIndex,
+      scorer: {
+        team: teamName ?? null,
+        player: player ?? null,
+        minute: minute ?? null,
+        ...(nullFilledAssist === undefined ? {} : { assist: nullFilledAssist }),
+        type: action === undefined ? null : action === 'PEN' ? 'penalty' : 'goal',
+      },
+    });
 
     if (minute !== undefined && action !== undefined && player && teamName) {
       parsed.push({
@@ -390,7 +470,15 @@ function mapScorers(
     (left, right) =>
       left.scorer.minute - right.scorer.minute || left.sourceIndex - right.sourceIndex,
   );
-  return parsed.map(({ scorer }) => scorer);
+  parsedNullFilled.sort(
+    (left, right) =>
+      (left.scorer.minute ?? Number.POSITIVE_INFINITY) -
+        (right.scorer.minute ?? Number.POSITIVE_INFINITY) || left.sourceIndex - right.sourceIndex,
+  );
+  return {
+    complete: parsed.map(({ scorer }) => scorer),
+    nullFilled: scorerListIsAmbiguous ? null : parsedNullFilled.map(({ scorer }) => scorer),
+  };
 }
 
 function evaluateCandidate(candidate: OfficialMatchCandidate): MatchRecordEvaluation {
@@ -507,7 +595,37 @@ function evaluateCandidate(candidate: OfficialMatchCandidate): MatchRecordEvalua
     homeLineup.athletesByCode,
     awayLineup.athletesByCode,
   ];
-  const scorers = mapScorers(resultData?.['playByPlay'], teams, rosters, missing);
+  const scorerResults = mapScorers(resultData?.['playByPlay'], teams, rosters, missing);
+  const nullFilledRecord: NullFilledMatchRecord = {
+    competition: {
+      name: 'Paris 2024 Olympics',
+      season: '2024',
+      round: phase ?? null,
+    },
+    venue: {
+      name: venueName ?? null,
+      city: venueCity ?? null,
+    },
+    kickoff: kickoff ?? null,
+    status: candidate.status === 'FINISHED' ? 'FT' : null,
+    teams: {
+      home: homeName ?? null,
+      away: awayName ?? null,
+    },
+    score: {
+      home: homeScore ?? null,
+      away: awayScore ?? null,
+      halfTime: {
+        home: halfTimeHome ?? null,
+        away: halfTimeAway ?? null,
+      },
+    },
+    scorers: scorerResults.nullFilled,
+    lineups: {
+      home: homeLineup.nullFilledLineup,
+      away: awayLineup.nullFilledLineup,
+    },
+  };
 
   if (
     missing.size > 0 ||
@@ -524,12 +642,13 @@ function evaluateCandidate(candidate: OfficialMatchCandidate): MatchRecordEvalua
     halfTimeAway === undefined ||
     !homeLineup.lineup ||
     !awayLineup.lineup ||
-    !scorers
+    !scorerResults.complete
   ) {
     return {
       status: 'incomplete',
       eventUnitCode,
       source: candidate,
+      downloadRecord: nullFilledRecord,
       missingFields: [...missing].sort(compareText),
       issues: [...issues].sort(compareText),
     };
@@ -559,7 +678,7 @@ function evaluateCandidate(candidate: OfficialMatchCandidate): MatchRecordEvalua
         away: halfTimeAway,
       },
     },
-    scorers,
+    scorers: scorerResults.complete,
     lineups: {
       home: homeLineup.lineup,
       away: awayLineup.lineup,
@@ -585,6 +704,10 @@ function toIncomplete(evaluation: MatchRecordEvaluation, issue: string): Incompl
     status: 'incomplete',
     eventUnitCode: evaluation.eventUnitCode,
     source: evaluation.source,
+    downloadRecord:
+      evaluation.status === 'incomplete'
+        ? evaluation.downloadRecord
+        : toNullFilledMatchRecord(evaluation.record),
     missingFields: evaluation.missingFields,
     issues: [...evaluation.issues, issue].sort(compareText),
   };

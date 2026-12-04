@@ -215,6 +215,12 @@ describe('official match record mapping', () => {
     }
     expect(evaluation.missingFields).toContain('lineups.home.formation');
     expect(evaluation.missingFields).toContain('lineups.away.formation');
+    expect(evaluation.downloadRecord.competition.name).toBe('Paris 2024 Olympics');
+    expect(evaluation.downloadRecord.teams.home).toBe('Argentina');
+    expect(evaluation.downloadRecord.lineups.home.formation).toBeNull();
+    expect(evaluation.downloadRecord.lineups.away.formation).toBeNull();
+    expect(evaluation.downloadRecord.lineups.home.startingXI).toHaveLength(11);
+    expect(evaluation.downloadRecord.lineups.away.bench).toHaveLength(7);
     expect('record' in evaluation).toBe(false);
     expect(generation.coverage.omittedRecordEventUnitCodes).toEqual([candidate.eventUnitCode]);
   });
@@ -234,6 +240,8 @@ describe('official match record mapping', () => {
     }
     expect(evaluation.missingFields).toContain('lineups.home.startingXI');
     expect(evaluation.missingFields).toContain('lineups.away.startingXI');
+    expect(evaluation.downloadRecord.lineups.home.startingXI).toBeNull();
+    expect(evaluation.downloadRecord.lineups.home.bench).toBeNull();
   });
 
   it('keeps a goal with an unrecognized action incomplete instead of omitting its scorer', () => {

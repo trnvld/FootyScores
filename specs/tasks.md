@@ -157,13 +157,13 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
   - [x] Build and tests pass; existing semantic accessibility checks are documented, along with the limitation that no dedicated screen-reader or automated axe audit is configured.
 - **Requirement verification evidence:**
 
-  | Requirements | Evidence |
-  |---|---|
-  | FR-001, FR-002, FR-007, FR-008, FR-010, NFR-003 | `web/src/app/app.spec.ts`; `web/src/app/footyscores-flow.integration.spec.ts` |
-  | FR-003, FR-004 | `web/src/app/schedule-source/official-source.parsers.spec.ts`; live Angular-runtime source retrieval evidence under TASK-006 |
-  | FR-005, FR-006, NFR-001, NFR-002 | `web/src/app/match-model/match-record.mapper.spec.ts`; schedule reconciliation tests in `official-source.parsers.spec.ts` |
-  | FR-009 | `web/src/app/match-model/match-record-export.spec.ts`; fixture-to-export integration test |
-  | FR-011, NFR-004 | `specs/specification.md`, `specs/technical-plan.md`, and missing-source-data parser/UI tests |
+  | Requirements                                    | Evidence                                                                                                                     |
+  | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+  | FR-001, FR-002, FR-007, FR-008, FR-010, NFR-003 | `web/src/app/app.spec.ts`; `web/src/app/footyscores-flow.integration.spec.ts`                                                |
+  | FR-003, FR-004                                  | `web/src/app/schedule-source/official-source.parsers.spec.ts`; live Angular-runtime source retrieval evidence under TASK-006 |
+  | FR-005, FR-006, NFR-001, NFR-002                | `web/src/app/match-model/match-record.mapper.spec.ts`; schedule reconciliation tests in `official-source.parsers.spec.ts`    |
+  | FR-009                                          | `web/src/app/match-model/match-record-export.spec.ts`; fixture-to-export integration test                                    |
+  | FR-011, NFR-004                                 | `specs/specification.md`, `specs/technical-plan.md`, and missing-source-data parser/UI tests                                 |
 
 - **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (5 files, 23 tests); `npm run build --prefix .\web` passed; targeted `npx prettier --check` passed; `git diff --check` passed. The new fixture-to-export integration test parses official source data, generates and reviews the record in the UI, and verifies the downloaded top-level JSON array. The official fixture and user-supplied payload confirm both formation values for Argentina–Morocco. Formation coverage across all 58 result payloads has not been revalidated after switching to direct JSON parsing; missing or ambiguous values remain explicitly incomplete. A direct external fetch of the known result URL returned HTTP 403, so no live request workaround or browser-based run was attempted. Existing semantic UI tests cover native buttons and status/error announcements; no separate screen-reader or automated axe audit is configured.
 - **Requirement traceability:** All approved functional and non-functional requirements.
@@ -183,20 +183,54 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (5 files, 23 tests); `npm run build --prefix .\web` passed without CSS budget warnings; targeted Prettier checks passed; `git diff --check` passed. The UI displays the four actual source URLs above the output; the integration test verifies provenance is absent from the output and export.
 - **Requirement traceability:** FR-013, with FR-005 and FR-007 covering generation and review of the expected match JSON.
 
-### TASK-012 — Documenting retrieval, ordering, assumptions, and limitations
+### TASK-012 — Downloading individual complete-match JSON
+
+- **Status:** Done
+- **Goal:** Let QA download a separate expected JSON object for any complete match.
+- **Scope:** Add the individual-download button to the detail header of the selected match. Download exactly one complete match object matching `docs/example.json`, with a deterministic filename that includes the official event-unit code. Keep the existing collection export as a top-level JSON array.
+- **Expected files/areas:** Match-list UI, match-record export helper, and UI/export tests.
+- **Dependencies:** TASK-008, TASK-009, and TASK-011.
+- **Acceptance criteria:**
+  - [x] The selected match's header has a button; complete records download only that match.
+  - [x] The downloaded file is one JSON object matching the expected match schema, not a one-object array.
+  - [x] The filename contains the official event-unit code and rejects unsafe filename values.
+  - [x] The individual download does not alter the existing aggregate JSON-array export.
+  - [x] Tests verify the UI action, serialized shape, filename, and complete-record behavior.
+- **Tests and verification:** At completion, `npm test --prefix .\web -- --watch=false` passed (5 files, 25 tests); `npm run build --prefix .\web` passed without CSS budget warnings; targeted Prettier checks passed; `git diff --check` passed. Unit and integration tests verified individual-object serialization, the per-match filename, and preservation of the bulk JSON array. TASK-013 supersedes the earlier incomplete-match restriction.
+- **Requirement traceability:** FR-014, while preserving FR-005's per-match schema and FR-009's collection export contract.
+
+### TASK-013 — Adding null-filled incomplete-match exports
+
+- **Status:** Done
+- **Goal:** Make incomplete eligible matches downloadable without fabricating source data.
+- **Scope:** Show the null-filled generated record for incomplete matches; enable individual incomplete-match downloads with a visible warning and `null` at unavailable fields; add a separate array export containing every eligible event unit with unavailable fields set to `null`. Preserve known values and known-empty arrays, use an all-null-shaped record for an eligible event unit with no unique source candidate, and keep the existing complete-only full/partial exports unchanged.
+- **Expected files/areas:** Match-record models and mapper, export helper, match detail/export UI, and unit/integration tests.
+- **Dependencies:** TASK-008, TASK-009, TASK-011, and TASK-012.
+- **Acceptance criteria:**
+  - [x] An incomplete selected match remains downloadable as one JSON object; the UI warns that unavailable fields are `null`.
+  - [x] The incomplete match detail view displays its generated null-filled record.
+  - [x] A separate button downloads an array with exactly one expected-shape object for every eligible event unit, including missing-source placeholders.
+  - [x] Available source values and known-empty arrays are preserved; unavailable fields and arrays are `null`.
+  - [x] Existing full/partial exports continue to contain complete records only and retain their prior behavior.
+  - [x] Tests cover incomplete individual downloads, null-filled aggregate shape/count, missing candidates, and unchanged existing exports.
+- **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (5 files, 27 tests); `npm run build --prefix .\web` passed without CSS budget warnings; targeted Prettier checks passed; `git diff --check` passed.
+- **Requirement traceability:** FR-014, FR-015, FR-005, and FR-009.
+
+### TASK-014 — Documenting retrieval, ordering, assumptions, and limitations
 
 - **Status:** Not started
 - **Goal:** Provide final QA-facing documentation for reproducibility and safe use after the review workflow is established.
-- **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, export, and known limitations. Include the source-request display from TASK-011 and clarify that the expected API endpoint is the match JSON object; the assignment does not define an HTTP method or route.
+- **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, source-request display, complete-only and null-filled individual/collection exports, and known limitations. Clarify that the expected API endpoint is the match JSON object; the assignment does not define an HTTP method or route.
 - **Expected files/areas:** Project documentation and approved workflow documents.
-- **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009, and the source-request display portion of TASK-011. No target API route contract is required; document that the assignment does not specify one.
+- **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009, TASK-011, TASK-012, and TASK-013.
 - **Acceptance criteria:**
   - [ ] Retrieval/parsing, source provenance, and the TASK-011 source-request display are documented accurately.
+  - [ ] Individual and collection download behavior from TASK-012 and TASK-013 is documented accurately.
   - [ ] Ordering, mapping, output contract, and missing/inconsistent-data behavior match the implementation.
   - [ ] Assumptions, access limitations, unsupported fields, and the absence of an assigned HTTP method/route are explicit; no route is invented.
   - [ ] `docs/project-description.md` and `docs/example.json` remain unchanged.
-- **Tests and verification:** Review documentation against source behavior, approved contracts, exported output, and the TASK-011 review UI.
-- **Requirement traceability:** FR-011 and documentation of FR-013, alongside the expected match JSON contract in FR-005/FR-007.
+- **Tests and verification:** Review documentation against source behavior, approved contracts, exported output, and the TASK-011/TASK-012 UI.
+- **Requirement traceability:** FR-011, FR-013, FR-014, and FR-015, alongside the expected match JSON contract in FR-005/FR-007/FR-009.
 
 ## Milestones
 
@@ -204,7 +238,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 2. **Approved data rules:** TASK-003 and TASK-004 complete.
 3. **Application and core generation:** TASK-005 through TASK-007 complete.
 4. **Review and export:** TASK-008 and TASK-009 complete.
-5. **Documented handoff:** TASK-011 source-request display is complete; finish TASK-012 by documenting the implemented behavior and the boundary between expected match JSON and an unspecified HTTP route.
+5. **Documented handoff:** TASK-011 source-request display, TASK-012 complete-match downloads, and TASK-013 null-filled exports are complete; finish TASK-014 documentation.
 
 ## Blockers and decisions
 

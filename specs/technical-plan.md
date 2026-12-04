@@ -7,7 +7,7 @@
 
 Build a web application for QA engineers to load official schedule data, review football match records and the official JSON requests used to derive each record, and export JSON. The Angular app requests official JSON resources directly. The match-result JSON includes team formations in each team's `eventUnitEntries` under `eue_code: "FORMATION"`; the app maps these values by official team code. No separate browser automation or local collector is required. Do not generate Olympic match facts from `docs/example.json`; it is a LaLiga schema example only.
 
-Headed Playwright Chromium was used during source discovery to observe the official site's natural requests; standard clients and headless Chromium returned 403 for some discovery requests. The Angular runtime was subsequently verified to retrieve the official JSON feeds directly. An earlier inspection missed the nested formation entries in the result payload; the supplied result response and the saved official fixture show `FORMATION` values for both teams. The parser treats absent or ambiguous formation entries as incomplete match data rather than opening a detail page or silently inventing a value. The user has confirmed that each “endpoint” is one match JSON object shaped like `docs/example.json`, and multi-match export is a top-level JSON array; no API URL/path is required by this contract.
+Headed Playwright Chromium was used during source discovery to observe the official site's natural requests; standard clients and headless Chromium returned 403 for some discovery requests. The Angular runtime was subsequently verified to retrieve the official JSON feeds directly. An earlier inspection missed the nested formation entries in the result payload; the supplied result response and the saved official fixture show `FORMATION` values for both teams. The parser treats absent or ambiguous formation entries as incomplete match data rather than opening a detail page or silently inventing a value. The user has confirmed that each “endpoint” is one match JSON object shaped like `docs/example.json`, and multi-match export is a top-level JSON array; no API URL/path is required by this contract. A separate null-filled export option preserves available values and represents unavailable fields as `null`.
 
 ## 2. Architecture
 
@@ -17,19 +17,19 @@ Proposed browser application with separated responsibilities:
 2. **Parser and classifier** — parses the observed schedule, event-unit, and match-result JSON; reads team formations from each result item's `eventUnitEntries`; identifies football entries using verified source fields and retains the source event-unit code as internal identity.
 3. **Validator and mapper** — validates required facts, maps only supported values into the sample's record shape, and reports unresolved/missing values according to the approved policy.
 4. **Ordering and coverage checks** — applies a documented stable order and supports reconciliation of processed matches against the official football schedule.
-5. **Review UI and JSON exporter** — presents the official source request URLs and source facts separately from each generated record, with explicit state feedback, and downloads the approved JSON export shape.
+5. **Review UI and JSON exporter** — presents the official source request URLs and source facts separately from each generated record, with explicit state feedback, and supports both individual-record and collection downloads.
 
 Keep the domain transformation independent of browser components and network transport so it can be unit tested and the retrieval strategy can change without rewriting record mapping.
 
 ## 3. Technology choices and rationale
 
-| Area | Proposal | Rationale / evidence |
-|---|---|---|
-| Application format | Web application (approved) | Best match for the approved specification's visible review, inspection, and JSON-export workflow. |
-| Framework | Angular with TypeScript (approved) | The repository's tracked `.gitignore` already excludes Angular, TypeScript, and Node build artifacts. The repository had no `package.json`, lockfile, `angular.json`, TypeScript config, or application source, so there was no established stack or version to inherit. |
-| Dependencies | Use the framework and platform APIs first; add no parser, state, schema, form, or routing package until an approved feature requires it. | Keeps the dependency set small; the initial shell has no form, navigation, or schedule behavior. |
-| Formation source | Parse the existing official match-result JSON response in the Angular app. | The supplied official result payload and saved fixture expose each team's `FORMATION` value in `results.items[].eventUnitEntries`; no browser collector or extra endpoint is needed. |
-| Versions | Node 26.13.1 and npm 11.20.0; Angular core 22.3.2, CLI/build/compiler-cli 22.3.0, TypeScript 6.0.3, and Vitest 5.1.2. The lockfile pins resolved versions. | Verified locally; the Angular CLI engine supports Node `>=26.0.0` and npm `>=8.0.0`. |
+| Area               | Proposal                                                                                                                                                   | Rationale / evidence                                                                                                                                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Application format | Web application (approved)                                                                                                                                 | Best match for the approved specification's visible review, inspection, and JSON-export workflow.                                                                                                                                                                        |
+| Framework          | Angular with TypeScript (approved)                                                                                                                         | The repository's tracked `.gitignore` already excludes Angular, TypeScript, and Node build artifacts. The repository had no `package.json`, lockfile, `angular.json`, TypeScript config, or application source, so there was no established stack or version to inherit. |
+| Dependencies       | Use the framework and platform APIs first; add no parser, state, schema, form, or routing package until an approved feature requires it.                   | Keeps the dependency set small; the initial shell has no form, navigation, or schedule behavior.                                                                                                                                                                         |
+| Formation source   | Parse the existing official match-result JSON response in the Angular app.                                                                                 | The supplied official result payload and saved fixture expose each team's `FORMATION` value in `results.items[].eventUnitEntries`; no browser collector or extra endpoint is needed.                                                                                     |
+| Versions           | Node 26.13.1 and npm 11.20.0; Angular core 22.3.2, CLI/build/compiler-cli 22.3.0, TypeScript 6.0.3, and Vitest 5.1.2. The lockfile pins resolved versions. | Verified locally; the Angular CLI engine supports Node `>=26.0.0` and npm `>=8.0.0`.                                                                                                                                                                                     |
 
 Angular is an approved project choice, not a pre-existing repository convention.
 
@@ -55,8 +55,8 @@ Do not create these directories until implementation is approved.
 - **Football classifier:** relies on verified schedule metadata, not guesses based on team names.
 - **Record mapper:** preserves the sample's keys and nesting; does not add a match ID or URL field unless the contract is changed and approved.
 - **Completeness/coverage reporter:** distinguishes fully mapped records from incomplete or unclassified entries; apply the approved incomplete-record and export policy.
-- **Results view:** shows the exact official JSON request URLs used for each match above its generated output, labels them as source requests, and supports inspecting the source facts. Do not mix these URLs into the output object or export.
-- **JSON exporter:** serializes only according to the agreed top-level output shape and missing-field policy.
+- **Results view:** shows the exact official JSON request URLs used for each match above its generated output, labels them as source requests, and supports inspecting the source facts. Show the null-filled generated record for incomplete matches alongside the warning and missing-field details. Do not mix source URLs into the output object or export.
+- **JSON exporter:** keeps existing complete-only full/partial exports, allows an individual incomplete record to be downloaded with unavailable fields set to `null`, and provides a separate array containing all 58 eligible matches with unavailable fields set to `null`.
 
 ## 6. Data model and persistence
 
@@ -69,7 +69,7 @@ Keep three conceptual forms separate:
 
 No persistent storage or database is proposed. Keep fetched and derived data in application memory for the active session; export remains user-initiated.
 
-The output sample has no match-identifier field or null/omission convention. Use the unique official event-unit code only as an internal identity and coverage key; do not add it to the generated record. The approved output field mapping and optionality are specified in `specs/specification.md`. All fields are required except `scorers[].assist`. Keep incomplete matches reviewable; enable full export only when all 58 are complete, otherwise allow explicitly labelled partial export of complete records with coverage diagnostics. Never fill unavailable values with `null`, empty strings, or guesses.
+The output sample has no match-identifier field or null/omission convention. Use the unique official event-unit code only as an internal identity and coverage key; do not add it to the generated record. The approved output field mapping and optionality are specified in `specs/specification.md`. All fields are required except `scorers[].assist`. Keep incomplete matches reviewable; enable full export only when all 58 are complete, otherwise allow explicitly labelled partial export of complete records with coverage diagnostics. For the distinct null-filled export only, preserve known values and known-empty arrays, use `null` for unavailable fields or arrays, and create an all-null-shaped record for an eligible event unit with no unique source candidate. Never substitute empty strings or guessed values.
 
 ## 7. API and integration contracts
 
@@ -94,8 +94,12 @@ The output sample has no match-identifier field or null/omission convention. Use
 
 - Preserve the nested record structure enumerated in `specs/specification.md` and shown in `docs/example.json`.
 - Export the collection as a top-level JSON array of those match objects.
+- An individual complete-match download contains one match object, not a one-element array, and uses the official event-unit code in its filename to keep it unique.
+- An incomplete individual match remains downloadable as one object. Show a warning and replace unavailable fields with `null`; preserve available source-backed fields and known-empty arrays.
+- Preserve existing full and partial collection exports unchanged; both contain complete records only and continue to report coverage.
+- Add a separate null-filled collection export containing one object for each eligible event-unit code. If a candidate is incomplete, replace unavailable fields or unavailable arrays with `null`; if a code has no unique candidate, emit an object with the expected nested structure and all values `null`. Keep known-empty arrays as `[]`, omit the internal event-unit code, and do not include ineligible event units.
 - Require every sample field except optional `scorers[].assist`; emit no extra identity, status, or completeness properties.
-- Keep incomplete source-derived candidates reviewable. Full export requires all 58 eligible records to be complete; partial export contains complete records only, clearly reports coverage in the interface, and does not add metadata to the JSON array.
+- Keep incomplete source-derived candidates reviewable with a warning that their individual null-filled download uses `null` for unavailable values. Full export requires all 58 eligible records to be complete; partial export contains complete records only, clearly reports coverage, and does not add metadata to the JSON array. The separate all-match null-filled export contains 58 eligible objects and reports how many include nulls.
 - The event-unit code is for internal identity/coverage only; the sample record has no match-identifier field. No API URL or route template has been specified.
 - Display source-request provenance separately from the generated object and exported array; do not infer a FootyScores API request URL or method from the response example.
 - Sort by the instant represented by the official kickoff timestamp, respecting its explicit offset, ascending; break ties by event-unit code in ascending lexical order. Do not use browser-local display time.
@@ -113,7 +117,7 @@ Distinct user-visible outcomes:
 - **Results:** all outputs meet the approved completeness policy.
 - **Empty:** a successful, valid load contains no football matches.
 - **Error:** retrieval or parsing failed; do not present this as an empty successful result.
-- **Incomplete/ambiguous:** show the match, its available source facts, and missing/ambiguous required fields. Full export is available only when all 58 eligible matches are complete; otherwise, allow an explicitly labelled partial export of complete records with included/excluded counts and event-unit codes. Do not insert `null`, empty-string, or invented field values.
+- **Incomplete/ambiguous:** show the match, its available source facts, and missing/ambiguous required fields. Allow individual download with a warning and `null` for unavailable values. Keep the existing full/partial exports complete-only and offer a separate export containing all 58 eligible records with null substitution; never use empty strings or invented values.
 - **Source provenance:** show the official JSON request URLs used for each match above its output in the review UI, separate from the output object and JSON export.
 
 All transient state is held in memory. The ordering algorithm and stable tie-breaker are approved as documented above.
@@ -149,7 +153,7 @@ All transient state is held in memory. The ordering algorithm and stable tie-bre
 - **Determinism tests:** identical captured source input yields identical output and ordering.
 - **Coverage/deduplication tests:** compare the set of generated internal event-unit codes against the eligible official inventory; assert every eligible code occurs exactly once and no ineligible code is emitted.
 - **Error tests:** retrieval failure, malformed source, empty results, missing fields, and unsupported source shape.
-- **UI/export tests:** trigger load, inspect source requests, source facts, and generated record; verify loading/empty/error states; assert source URLs do not alter the exported JSON; and validate exported JSON against the approved contract.
+- **UI/export tests:** trigger load, inspect source requests, source facts, and generated record; verify loading/empty/error states; assert source URLs do not alter exported JSON; verify complete and null-filled individual downloads, the incomplete warning, the all-eligible null-filled array, and unchanged complete-only full/partial exports.
 - **API-comparison tests:** only if the bonus is approved and the API contract is available.
 
 The Angular workspace provides `npm start`, `npm run build`, and `npm test` scripts in `web/package.json`. Verified from the repository root with `npm ci --prefix .\web`, `npm run build --prefix .\web`, and `npm test --prefix .\web -- --watch=false`; all completed successfully.
@@ -163,13 +167,14 @@ The Angular workspace provides `npm start`, `npm run build`, and `npm test` scri
 
 ## 14. Risks and trade-offs
 
-| Risk | Impact | Mitigation / gate |
-|---|---|---|
-| Some standard clients returned 403 during source discovery. | Direct requests may be denied in environments other than the verified Angular runtime. | Keep requests in the app's normal runtime; surface access failures and do not bypass source controls. |
-| Formation entries may be missing or ambiguous in some result responses. | Such matches cannot produce complete records. | Mark only the affected matches incomplete and retain their available source data; do not open pages or infer formations. |
-| The 60-row start list includes 58 finished matches and two empty rescheduled medal placeholders. | Including placeholders as matches would create records without teams or results. | The approved rule excludes the two placeholders; reconcile output against the 58 eligible event-unit codes. |
-| The sample's home/away sides, scorer type, and numeric minute do not exactly match the source's team ordering, action codes, and stoppage-time strings. | A mapper could silently transform or misrepresent source facts. | Implement the approved mappings from `specs/specification.md` and test that unsupported distinctions are not inferred. |
-| The 58 grid rows contain 21 repeated copies, while the detailed event-unit codes are unique. | Grid rows alone are unsuitable for unique-match coverage checks. | Use the official event-unit code internally for identity and reconcile against the detailed schedule inventory. |
+| Risk                                                                                                                                                    | Impact                                                                                 | Mitigation / gate                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Some standard clients returned 403 during source discovery.                                                                                             | Direct requests may be denied in environments other than the verified Angular runtime. | Keep requests in the app's normal runtime; surface access failures and do not bypass source controls.                    |
+| Formation entries may be missing or ambiguous in some result responses.                                                                                 | Such matches cannot produce complete records.                                          | Mark only the affected matches incomplete and retain their available source data; do not open pages or infer formations. |
+| The 60-row start list includes 58 finished matches and two empty rescheduled medal placeholders.                                                        | Including placeholders as matches would create records without teams or results.       | The approved rule excludes the two placeholders; reconcile output against the 58 eligible event-unit codes.              |
+| The sample's home/away sides, scorer type, and numeric minute do not exactly match the source's team ordering, action codes, and stoppage-time strings. | A mapper could silently transform or misrepresent source facts.                        | Implement the approved mappings from `specs/specification.md` and test that unsupported distinctions are not inferred.   |
+| The 58 grid rows contain 21 repeated copies, while the detailed event-unit codes are unique.                                                            | Grid rows alone are unsuitable for unique-match coverage checks.                       | Use the official event-unit code internally for identity and reconcile against the detailed schedule inventory.          |
+
 ## 15. Decisions requiring approval
 
 1. Validate direct result-JSON formation coverage across all 58 eligible matches before claiming complete formation coverage; absent values remain incomplete.

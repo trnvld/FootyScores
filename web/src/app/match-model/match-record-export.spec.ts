@@ -1,8 +1,11 @@
 import { afterEach, vi } from 'vitest';
 import { generateMatchRecords } from './match-record.mapper';
 import {
+  createNullFilledMatchExportPlan,
   createMatchRecordExportPlan,
   downloadMatchRecordExport,
+  serializeNullFilledMatchExport,
+  downloadSingleMatchRecord,
   serializeMatchRecordExport,
 } from './match-record-export';
 import type { OfficialMatchCandidate } from '../schedule-source/official-source.models';
@@ -95,6 +98,33 @@ describe('match record export', () => {
     expect(JSON.parse(serializeMatchRecordExport(plan))).toEqual(generation.records);
   });
 
+  it('creates an all-eligible array with missing values and absent candidates set to null', () => {
+    const generation = generateMatchRecords({
+      gridFootballRows: parseOfficialGrid(fixture.grid),
+      eligibleEventUnitCodes: startList.matches.map(({ eventUnitCode }) => eventUnitCode),
+      matches: [{ ...candidate, formations: null }],
+      excluded: startList.excluded,
+    });
+    const plan = createNullFilledMatchExportPlan(generation);
+
+    expect(plan.kind).toBe('available');
+    if (plan.kind !== 'available') {
+      throw new Error('Expected the null-filled export plan');
+    }
+    expect(plan.fileName).toBe('paris-2024-football-matches-null-filled.json');
+    expect(plan.includedCount).toBe(58);
+    expect(plan.nullFilledCount).toBe(58);
+
+    const records = JSON.parse(serializeNullFilledMatchExport(plan));
+    expect(records).toHaveLength(58);
+    expect(records[0].teams.home).toBe('Argentina');
+    expect(records[0].lineups.home.formation).toBeNull();
+    expect(records[1].competition.name).toBeNull();
+    expect(records[1].scorers).toBeNull();
+    expect(records[1].lineups.home.startingXI).toBeNull();
+    expect(records[1]).not.toHaveProperty('eventUnitCode');
+  });
+
   it('does not make empty or incomplete generations exportable', () => {
     expect(createMatchRecordExportPlan(generationFor([], false))).toEqual({
       kind: 'unavailable',
@@ -110,6 +140,10 @@ describe('match record export', () => {
     expect(createMatchRecordExportPlan(incompleteGeneration)).toEqual({
       kind: 'unavailable',
       reason: 'no-complete-records',
+    });
+    expect(createNullFilledMatchExportPlan(generationFor([], false))).toEqual({
+      kind: 'unavailable',
+      reason: 'no-eligible-matches',
     });
   });
 
@@ -143,5 +177,60 @@ describe('match record export', () => {
     expect(anchor.download).toBe(plan.fileName);
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:match-records');
+  });
+
+  it('downloads one complete match as a JSON object with an event-unit-specific filename', async () => {
+    const expectedRecord = generationFor([candidate.eventUnitCode]).records[0];
+    if (!expectedRecord) {
+      throw new Error('Expected the generated match record');
+    }
+
+    const blobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return 'blob:single-match';
+    });
+    const revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const appendChild = vi.spyOn(document.body, 'appendChild');
+
+    const fileName = downloadSingleMatchRecord(expectedRecord, candidate.eventUnitCode, document, {
+      createObjectURL,
+      revokeObjectURL,
+    });
+
+    expect(fileName).toBe(`paris-2024-football-${candidate.eventUnitCode}.json`);
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    const [downloadedBlob] = blobs;
+    if (!downloadedBlob) {
+      throw new Error('Expected the single-match export blob');
+    }
+    expect(downloadedBlob.type).toBe('application/json');
+    const downloadedRecord = JSON.parse(await downloadedBlob.text());
+    expect(Array.isArray(downloadedRecord)).toBe(false);
+    expect(downloadedRecord).toEqual(expectedRecord);
+    expect(appendChild).toHaveBeenCalledOnce();
+    const anchor = appendChild.mock.calls[0][0] as HTMLAnchorElement;
+    expect(anchor.download).toBe(fileName);
+    expect(click).toHaveBeenCalledOnce();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:single-match');
+  });
+
+  it('rejects unsafe event-unit codes before creating a download', () => {
+    const expectedRecord = generationFor([candidate.eventUnitCode]).records[0];
+    if (!expectedRecord) {
+      throw new Error('Expected the generated match record');
+    }
+
+    const createObjectURL = vi.fn();
+    const revokeObjectURL = vi.fn();
+
+    expect(() =>
+      downloadSingleMatchRecord(expectedRecord, '../match', document, {
+        createObjectURL,
+        revokeObjectURL,
+      }),
+    ).toThrow('Cannot create a safe filename');
+    expect(createObjectURL).not.toHaveBeenCalled();
   });
 });

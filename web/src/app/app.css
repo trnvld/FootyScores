@@ -202,6 +202,10 @@ summary {
   background: #f5f8fc;
 }
 
+.match-button:disabled {
+  cursor: not-allowed;
+}
+
 .match-button.selected {
   border-color: #174ca1;
   box-shadow: inset 3px 0 #174ca1;
@@ -241,10 +245,6 @@ summary {
 
 .event-code {
   margin-bottom: 0.4rem;
-}
-
-.source-requests h4 {
-  margin: 0 0 0.75rem;
 }
 
 .source-request-list dt {

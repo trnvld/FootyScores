@@ -144,13 +144,23 @@ describe('App', () => {
       '1/58 eligible records complete · 0 incomplete',
     );
     const selectedButton = fixture.nativeElement.querySelector(
-      '.match-button',
+      '.match-navigation .match-button',
     ) as HTMLButtonElement;
     expect(selectedButton.tagName).toBe('BUTTON');
     expect(selectedButton.tabIndex).toBe(0);
     expect(selectedButton.getAttribute('aria-pressed')).toBe('true');
     expect(selectedButton.textContent).toContain('Argentina');
     expect(fixture.nativeElement.querySelector('#record-heading')).not.toBeNull();
+    const downloadButtons = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.detail-header .match-download-button',
+      ) as NodeListOf<HTMLButtonElement>,
+    );
+    expect(downloadButtons).toHaveLength(1);
+    expect(downloadButtons.filter((downloadButton) => !downloadButton.disabled)).toHaveLength(1);
+    expect(
+      fixture.nativeElement.querySelector('.match-navigation .match-download-button'),
+    ).toBeNull();
     expect(fixture.nativeElement.querySelector('.match-detail .json-panel')?.textContent).toContain(
       'Paris 2024 Olympics',
     );
@@ -197,6 +207,11 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('#incomplete-heading')?.textContent).toContain(
       'Record is incomplete',
     );
+    const downloadButton = fixture.nativeElement.querySelector(
+      '.detail-header .match-download-button',
+    ) as HTMLButtonElement;
+    expect(downloadButton.disabled).toBe(false);
+    expect(downloadButton.textContent).toContain('null values');
     expect(fixture.nativeElement.querySelector('.source-requests')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.incomplete-panel')?.getAttribute('role')).toBe(
       'status',
@@ -204,8 +219,25 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.incomplete-panel')?.textContent).toContain(
       'lineups.home.formation',
     );
-    expect(fixture.nativeElement.querySelector('#record-heading')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.export-panel button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.incomplete-panel')?.textContent).toContain(
+      'written as null',
+    );
+    expect(fixture.nativeElement.querySelector('#record-heading')?.textContent).toContain(
+      'Generated record',
+    );
+    expect(
+      fixture.nativeElement
+        .querySelector('#record-heading')
+        ?.parentElement?.querySelector('.json-panel')?.textContent,
+    ).toContain('"formation": null');
+    expect(
+      fixture.nativeElement.querySelector('.export-panel .null-filled-export-button'),
+    ).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector(
+        '.export-panel .primary-button:not(.null-filled-export-button)',
+      ),
+    ).toBeNull();
     expect(fixture.nativeElement.querySelector('.export-panel')?.textContent).toContain(
       'there are no complete records',
     );
