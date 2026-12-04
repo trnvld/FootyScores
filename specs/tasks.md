@@ -9,16 +9,15 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-001 — Defining the generated output contract
 
-- **Status:** Not started
-- **Goal:** Resolve what “API endpoint” means and define the serialized output envelope.
-- **Scope:** Decide whether each result is a match JSON record/response or a URL/path; if a URL, obtain its base and route contract. Define whether exported results are a collection, single object, or another approved container.
+- **Status:** Done
+- **Goal:** Record the approved endpoint meaning and serialized output envelope.
+- **Scope:** Record the user's decision that each endpoint is one match JSON object matching `docs/example.json`, and that multiple results are exported as a top-level JSON array.
 - **Expected files/areas:** Approved contract in `specs/specification.md`; no application files yet.
 - **Dependencies:** None.
 - **Acceptance criteria:**
-  - [ ] The user-approved meaning of “endpoint” is recorded.
-  - [ ] If a URL is required, the route and identifier contract is explicit.
-  - [ ] The JSON export's top-level shape is explicit and consistent with the approved record structure.
-- **Tests and verification:** Review the contract against `docs/example.json`; confirm no route or output wrapper was inferred from the sample.
+  - [x] The user-approved meaning of “endpoint” is recorded as one match JSON object.
+  - [x] The JSON export's top-level shape is recorded as an array of match objects.
+- **Tests and verification:** Review the recorded contract against `docs/example.json`; confirm no URL/path or unsupported record fields are inferred.
 - **Requirement traceability:** FR-005, FR-007, FR-009.
 
 ### TASK-002 — Verifying official schedule access and structure
@@ -182,7 +181,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 ## Blockers and decisions
 
 - The official schedule returned HTTP 403 during discovery; successful access in the intended runtime is not established.
-- “API endpoint” semantics and exported top-level JSON shape remain unresolved.
+- Match identity and deduplication rules remain unresolved because `example.json` contains no match identifier.
 - Official schedule field coverage, match identity, competition categories, timezone conventions, and missing-value behavior remain unverified or undecided.
 - Angular with TypeScript is a proposal only; confirm before scaffolding.
 - The bonus API comparison is excluded unless separately approved and API details are supplied.

@@ -73,11 +73,11 @@
 
 - Paris 2024 Olympic football matches are the requested dataset; the official Olympic Games competition schedule is the required source.
 - `docs/example.json` is the structural reference for generated match output.
+- Each generated endpoint is a match JSON object with the `example.json` structure; an export of multiple matches is a top-level JSON array.
 - A web application is the recommended format; final format/framework selection remains subject to explicit approval.
 - This workflow is planning and specification only unless implementation is explicitly approved later.
 
 ## Decisions requiring review
 
-- Confirm what “API endpoint” means in context: `example.json` is a match-shaped JSON record and contains no URL or route pattern.
 - Resolve how fields absent from the official schedule but present in the example structure should be represented.
-- Approve the technical plan before task breakdown.
+- Confirm a permitted access method for the official schedule.

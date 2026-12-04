@@ -7,7 +7,7 @@
 
 Build a web application for QA engineers to load official schedule data, review football match records, and export JSON. Keep the upstream retrieval adapter replaceable until the official schedule's actual response and allowed access method can be inspected. Do not generate Olympic match facts from `docs/example.json`; it is a LaLiga schema example only.
 
-The schedule URL returned HTTP 403 during discovery, and the sample does not define an API URL/path. Both are plan gates: validate access to the official source and settle whether “endpoint” means a JSON record or a URL before implementing those contracts.
+The schedule URL returned HTTP 403 during discovery and remains a retrieval gate. The user has confirmed that each “endpoint” is one match JSON object shaped like `docs/example.json`, and multi-match export is a top-level JSON array; no API URL/path is required by this contract.
 
 ## 2. Architecture
 
@@ -81,7 +81,8 @@ The sample has no unique match identifier and no null/omission convention. Do no
 ### Generated output
 
 - Preserve the nested record structure enumerated in `specs/specification.md` and shown in `docs/example.json`.
-- No API URL, route template, match identifier, or top-level export wrapper has been specified.
+- Export the collection as a top-level JSON array of those match objects.
+- No API URL, route template, or match identifier has been specified.
 - The bonus API comparison is deferred until the tested API's URL, authentication, and comparison contract are supplied and the feature is approved.
 
 ## 8. State and data flow
@@ -149,7 +150,6 @@ No test/build command can currently be confirmed because the repository has no a
 |---|---|---|
 | Official URL returns 403 in discovery. | No verified data access or parser can be designed; core function may be blocked. | Validate permitted access in the intended runtime before implementing retrieval; stop if blocked. |
 | Sample record includes fields not verified in the official schedule (for example lineup, scorers, and half-time score). | Cannot faithfully populate the sample shape without another approved source or missing-field rule. | Inspect official data first; get explicit approval for the handling rule before mapping/export. |
-| “Endpoint” may mean a URL rather than a match JSON record. | Output contract and UI may be wrong if semantics are guessed. | Resolve before endpoint generation or export implementation. |
 | Example has no match identifier. | Deduplication and exact schedule reconciliation may be ambiguous. | Agree on an identity rule grounded in actual official fields. |
 | Browser cross-origin or source access restrictions. | Browser-only retrieval may fail. | Validate first; evaluate a constrained server-side adapter only for permitted access. |
 | No application scaffold or dependency metadata exists. | Versions, commands, and architecture conventions are not established. | Approve framework, then scaffold and pin compatible supported versions as a separate task. |
@@ -157,10 +157,9 @@ No test/build command can currently be confirmed because the repository has no a
 ## 15. Decisions requiring approval
 
 1. Confirm the web-application format and whether Angular with TypeScript is an acceptable framework proposal.
-2. Define whether “API endpoint” is a JSON record/response or an HTTP URL/path; if a URL, supply the route contract.
-3. Define behavior for schedule fields absent from the official source, including whether incomplete records may be exported and how absent values are encoded.
-4. Approve an identity/deduplication rule after official schedule fields can be inspected.
-5. Confirm whether both men's and women's competitions and all tournament phases are in scope.
-6. Confirm whether a constrained server-side adapter is acceptable if browser access is not viable, provided it accesses only the official source through a permitted method.
-7. Decide whether the bonus comparison feature is in scope and provide API details if so.
-8. Approve deterministic ordering details, including timezone interpretation and tie-breaking, after actual schedule data is available.
+2. Define behavior for schedule fields absent from the official source, including whether incomplete records may be exported and how absent values are encoded.
+3. Approve an identity/deduplication rule after official schedule fields can be inspected.
+4. Confirm whether both men's and women's competitions and all tournament phases are in scope.
+5. Confirm whether a constrained server-side adapter is acceptable if browser access is not viable, provided it accesses only the official source through a permitted method.
+6. Decide whether the bonus comparison feature is in scope and provide API details if so.
+7. Approve deterministic ordering details, including timezone interpretation and tie-breaking, after actual schedule data is available.

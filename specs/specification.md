@@ -7,7 +7,7 @@
 
 FootyScores is a QA-facing tool for generating and reviewing reference match records for the Paris 2024 Olympic football competition. Records are to be derived from the official Olympic competition schedule and follow the structure shown in `docs/example.json`. The intended output supports automated validation of the FootyScores API.
 
-The meaning of “API endpoint” is not settled by the supplied example: it contains a match JSON object, not a URL or route. This specification therefore defines the observable match-record shape without inventing a URL convention.
+The user has confirmed that each generated “API endpoint” is a match JSON object with the structure shown in `docs/example.json`, not a URL or route. The user has also confirmed that exporting multiple matches uses a top-level JSON array.
 
 ## 2. Problem and goals
 
@@ -41,7 +41,7 @@ Goals:
 - Implementing the FootyScores API itself.
 - Automatically comparing results against the tested API; this is a bonus and requires additional API details.
 - Using fabricated match data or silently substituting another data source.
-- Choosing a URL/path convention before the meaning of “API endpoint” is clarified.
+- Defining an API URL/path; the approved output is a match JSON object, not a request URL.
 - Application implementation during this discovery/specification stage.
 
 ## 5. User journeys and workflows
@@ -60,11 +60,11 @@ Goals:
 | FR-002 | Allow the user to trigger schedule loading and endpoint/record generation through the interface. | Must | A user action starts loading and generation; the resulting state is visible. | Assignment, task description and acceptance criteria |
 | FR-003 | Retrieve match data from the official Paris 2024 Olympic competition schedule. | Must | Data provenance is the specified official source; retrieval failures are surfaced, not silently replaced with another source. | Assignment, “Data Source” |
 | FR-004 | Identify and process football (soccer) matches only. | Must | Non-football schedule entries are excluded; football entries are included. | Assignment, “Data Source” |
-| FR-005 | Generate a match record using the same structure as `docs/example.json`. | Must | Each output has the sample's root fields and nested structure: `competition` (`name`, `season`, `round`), `venue` (`name`, `city`), `kickoff`, `status`, `teams` (`home`, `away`), `score` (`home`, `away`, `halfTime` with `home` and `away`), `scorers`, and `lineups` (`home` and `away`, each with `team`, `formation`, `coach`, `startingXI`, and `bench`). Nested scorer and player entries follow the object shapes shown in the sample. No URL or route pattern is inferred from this JSON. | Assignment, “Endpoint Generation”; `docs/example.json` |
+| FR-005 | Generate one match JSON object per football match using the same structure as `docs/example.json`. | Must | Each object has the sample's root fields and nested structure: `competition` (`name`, `season`, `round`), `venue` (`name`, `city`), `kickoff`, `status`, `teams` (`home`, `away`), `score` (`home`, `away`, `halfTime` with `home` and `away`), `scorers`, and `lineups` (`home` and `away`, each with `team`, `formation`, `coach`, `startingXI`, and `bench`). Nested scorer and player entries follow the object shapes shown in the sample. “Endpoint” means this JSON object, not a URL. | Assignment, “Endpoint Generation”; `docs/example.json`; user decision |
 | FR-006 | Represent every scheduled football match exactly once. | Must | Reconciliation against the official football schedule identifies no omitted or duplicated match records. | Assignment, “Endpoint Generation” |
 | FR-007 | Display generated matches together with their generated endpoints/records. | Must | A user can review a list of the processed football matches and corresponding generated output. | Assignment, “Functionality” and “User Experience” |
 | FR-008 | Let users inspect the match data used to build each output. | Must | For a selected displayed result, its source-derived match data is inspectable. | Assignment, “User Experience” |
-| FR-009 | Export generated results as machine-readable JSON. | Must | The user can initiate export and obtain syntactically valid JSON containing the generated results. | Assignment, “Functionality” and “Submission Requirements” |
+| FR-009 | Export generated results as machine-readable JSON. | Must | The user can initiate export and obtain syntactically valid JSON as a top-level array of the generated match objects. | Assignment, “Functionality” and “Submission Requirements”; user decision |
 | FR-010 | Show loading, empty, and error states clearly. | Must | Loading, a valid empty result, and retrieval/parsing failure each have distinguishable user-visible states; failures are not represented as a successful complete result. | Assignment, “User Experience” |
 | FR-011 | Document the data retrieval/parsing method, output ordering, and assumptions about missing or inconsistent schedule data. | Must | Project documentation answers all three topics and identifies unresolved behavior rather than presenting it as settled. | Assignment, “Submission Requirements” |
 | FR-012 | Optionally compare generated JSON with the tested API. | Bonus | Only included if separately approved and API access details are supplied; comparison results and failures must be distinguishable. | Assignment, “Bonus” |
@@ -85,11 +85,14 @@ No separate throughput, availability, supported-browser, or retention targets ar
 - The required schedule source is `https://stacy.olympics.com/en/paris-2024/competition-schedule`.
 - Only football (soccer) matches are in the output.
 - The output record structure is derived from the literal JSON shape in `docs/example.json`; its LaLiga values are sample data and must not be reused as Olympic match data.
+- Each generated endpoint is one match JSON object; the exported collection is a top-level array.
 - Output must cover all matches without duplicates or omissions.
 - Identical input must produce identical output, including order.
 - An unavailable source value must not be invented. How the tool handles a missing field needed by the sample structure remains an open product decision.
 
 ## 9. Data requirements
+
+The example's JSON object shape defines each generated endpoint, and the approved export is a top-level array of those objects.
 
 ### Source investigation
 
@@ -150,13 +153,12 @@ The competition, venue, score, scorers, and lineup values in the sample are LaLi
 
 ## 12. Open questions
 
-1. Does “generated API endpoint” mean a JSON match record/response, or a URL/path to request? If it means a URL, what base URL, route convention, and identifier format are required?
-2. How should the tool represent sample fields that the official schedule does not provide: omit them, use `null`, flag the record as incomplete, or block export? The assignment does not define this.
-3. What constitutes a unique match for deduplication and reconciliation? The example has no match ID, and no composite-key rule is supplied.
-4. Should “every football match” include both men's and women's competitions and every competition phase shown in the official schedule? The broad assignment wording suggests full coverage, but exact schedule categories could not be inspected.
-5. If the official site continues to return 403 to the chosen runtime, is a different access method on the same official source acceptable? No alternative source is assumed.
-6. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
-7. Which timezone interpretation and tie-breaker should define the default ordering when schedule entries have equivalent or ambiguous kickoff values?
+1. How should the tool represent sample fields that the official schedule does not provide: omit them, use `null`, flag the record as incomplete, or block export? The assignment does not define this.
+2. What constitutes a unique match for deduplication and reconciliation? The example has no match ID, and no composite-key rule is supplied.
+3. Should “every football match” include both men's and women's competitions and every competition phase shown in the official schedule? The broad assignment wording suggests full coverage, but exact schedule categories could not be inspected.
+4. If the official site continues to return 403 to the chosen runtime, is a different access method on the same official source acceptable? No alternative source is assumed.
+5. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
+6. Which timezone interpretation and tie-breaker should define the default ordering when schedule entries have equivalent or ambiguous kickoff values?
 
 ## 13. Assumptions
 
