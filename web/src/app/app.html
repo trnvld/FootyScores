@@ -1,3 +1,212 @@
-<main>
-  <h1>{{ title() }}</h1>
+<main class="workspace" [attr.aria-busy]="state() === 'loading'">
+  <header class="page-header">
+    <p class="eyebrow">PARIS 2024 · OFFICIAL FOOTBALL DATA</p>
+    <h1>FootyScores</h1>
+    <p class="intro">Review source-backed Olympic match records before exporting them for QA.</p>
+  </header>
+
+  <section class="load-panel" aria-labelledby="load-heading">
+    <div>
+      <h2 id="load-heading">Load and generate</h2>
+      <p>
+        Fetches the official schedule and match data, then checks each record against the approved
+        example structure.
+      </p>
+    </div>
+    <button
+      class="primary-button"
+      type="button"
+      [disabled]="state() === 'loading'"
+      (click)="loadSchedule()"
+    >
+      @if (state() === 'loading') {
+        Loading official schedule…
+      } @else if (state() === 'loaded') {
+        Refresh schedule
+      } @else {
+        Load schedule and generate records
+      }
+    </button>
+  </section>
+
+  @if (state() === 'idle') {
+    <p class="notice" role="status" aria-live="polite">
+      Start the local formation collector with <code>npm start --prefix .\collector</code>, then
+      load the official schedule.
+    </p>
+  }
+
+  @if (state() === 'loading') {
+    <p class="notice" role="status" aria-live="polite">
+      Retrieving the official schedule, results, and team formations. The collector opens official
+      match pages in a headed browser.
+    </p>
+  }
+
+  @if (state() === 'error') {
+    <section class="error-panel" role="alert" aria-labelledby="error-heading">
+      <h2 id="error-heading">Schedule could not be loaded</h2>
+      <p>{{ errorMessage() }}</p>
+      <p>Check the official source connection and local formation collector, then try again.</p>
+    </section>
+  }
+
+  @if (state() === 'loaded' && generation(); as result) {
+    <section class="results" aria-labelledby="results-heading">
+      <div class="results-header">
+        <div>
+          <h2 id="results-heading">Match review</h2>
+          <p class="summary" role="status" aria-live="polite">
+            {{ result.coverage.completeRecordCount }}/{{
+              result.coverage.eligibleMatchCount
+            }}
+            eligible records complete · {{ result.coverage.incompleteMatchCount }} incomplete
+          </p>
+        </div>
+        <div class="coverage-badge" aria-label="Schedule coverage">
+          <span>{{ result.coverage.candidateMatchCount }}</span>
+          <span>candidates loaded</span>
+        </div>
+      </div>
+
+      <details class="coverage-details">
+        <summary>Coverage diagnostics</summary>
+        <dl>
+          <div>
+            <dt>Missing candidates</dt>
+            <dd>{{ result.coverage.missingCandidateEventUnitCodes.join(', ') || 'None' }}</dd>
+          </div>
+          <div>
+            <dt>Unexpected event units</dt>
+            <dd>{{ result.coverage.unexpectedEventUnitCodes.join(', ') || 'None' }}</dd>
+          </div>
+          <div>
+            <dt>Duplicate event units</dt>
+            <dd>{{ result.coverage.duplicateEventUnitCodes.join(', ') || 'None' }}</dd>
+          </div>
+          <div>
+            <dt>Incomplete records</dt>
+            <dd>{{ result.coverage.incompleteEventUnitCodes.join(', ') || 'None' }}</dd>
+          </div>
+          <div>
+            <dt>Omitted records</dt>
+            <dd>{{ result.coverage.omittedRecordEventUnitCodes.join(', ') || 'None' }}</dd>
+          </div>
+        </dl>
+      </details>
+
+      @if (result.evaluations.length === 0) {
+        <p class="empty-state" role="status">
+          No eligible football matches were returned by the official schedule.
+        </p>
+      } @else {
+        <div class="review-layout">
+          <nav class="match-navigation" aria-labelledby="match-list-heading">
+            <h3 id="match-list-heading">Matches</h3>
+            <ul>
+              @for (evaluation of result.evaluations; track $index; let index = $index) {
+                <li>
+                  <button
+                    class="match-button"
+                    [class.selected]="isSelected(index)"
+                    [attr.aria-pressed]="isSelected(index)"
+                    type="button"
+                    (click)="selectEvaluation(index)"
+                  >
+                    <span class="match-teams">
+                      {{ evaluation.source.teams[0].name }} <span aria-hidden="true">vs</span>
+                      {{ evaluation.source.teams[1].name }}
+                    </span>
+                    <span class="match-kickoff">{{ evaluation.source.kickoff }}</span>
+                    <span
+                      class="match-status"
+                      [class.complete]="isComplete(evaluation)"
+                      [class.incomplete]="!isComplete(evaluation)"
+                    >
+                      {{ isComplete(evaluation) ? 'Complete' : 'Incomplete' }}
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </nav>
+
+          <section class="match-detail" aria-labelledby="detail-heading">
+            @if (selectedEvaluation(); as selected) {
+              <header class="detail-header">
+                <p class="event-code">
+                  <code>{{ selected.eventUnitCode }}</code>
+                </p>
+                <h3 id="detail-heading">
+                  {{ selected.source.teams[0].name }} vs {{ selected.source.teams[1].name }}
+                </h3>
+                <p>{{ selected.source.phase }} · {{ selected.source.kickoff }}</p>
+                <p>{{ selected.source.venue.name }} · {{ selected.source.venue.city }}</p>
+              </header>
+
+              @if (selected.status === 'complete') {
+                <p class="complete-panel" role="status">
+                  All required source facts are available. This record matches the approved output
+                  contract.
+                </p>
+                <section aria-labelledby="record-heading">
+                  <h4 id="record-heading">Generated record</h4>
+                  <pre class="json-panel">{{ selected.record | json }}</pre>
+                </section>
+              } @else {
+                <section
+                  class="incomplete-panel"
+                  role="status"
+                  aria-live="polite"
+                  aria-labelledby="incomplete-heading"
+                >
+                  <h4 id="incomplete-heading">Record is incomplete</h4>
+                  <p>
+                    Required data is missing or ambiguous. No generated record is available for this
+                    match.
+                  </p>
+                  @if (selected.missingFields.length > 0) {
+                    <h5>Missing required fields</h5>
+                    <ul>
+                      @for (field of selected.missingFields; track field) {
+                        <li>
+                          <code>{{ field }}</code>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @if (selected.issues.length > 0) {
+                    <h5>Source issues</h5>
+                    <ul>
+                      @for (issue of selected.issues; track issue) {
+                        <li>{{ issue }}</li>
+                      }
+                    </ul>
+                  }
+                </section>
+              }
+
+              <details class="source-details">
+                <summary>Inspect official source data and provenance</summary>
+                <p>
+                  <a
+                    [href]="selected.source.provenance.detailPage"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open this match on the official Olympic site
+                  </a>
+                </p>
+                <pre class="json-panel">{{ selected.source | json }}</pre>
+              </details>
+            } @else {
+              <p class="empty-state">
+                Select a match to inspect its source data and generated record.
+              </p>
+            }
+          </section>
+        </div>
+      }
+    </section>
+  }
 </main>

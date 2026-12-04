@@ -94,7 +94,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
   - [x] Only approved football categories are included; ambiguous/unrecognized entries are not silently discarded.
   - [x] Parser behavior uses the observed schedule, start-list, result JSON, and rendered formation representation, not a guessed DOM/API format.
   - [x] Parsed entries retain enough provenance for review and reconciliation.
-- **Tests and verification:** `npm test --prefix .\collector` passed (5 tests); `npm test --prefix .\web -- --watch=false` passed (7 tests); `npm run build --prefix .\web` passed; `git diff --check` passed. From the Angular origin in headed Playwright, all official JSON requests succeeded: 58 football grid rows, 58 finished start-list matches, 13 day schedules covering all 58 event units, and 58 result payloads. The local headed collector then processed all 58 official detail pages: 58 successes, 0 errors. No custom headers or cookies were used. A repeated formation label is associated positionally with each official team rather than rejected as ambiguous.
+- **Tests and verification:** `npm test --prefix .\collector` passed (5 tests); `npm test --prefix .\web -- --watch=false` passed (7 tests); `npm run build --prefix .\web` passed; `git diff --check` passed. From the Angular origin in headed Playwright, all official JSON requests succeeded: 58 football grid rows, 58 finished start-list matches, 13 day schedules covering all 58 event units, and 58 result payloads. The local headed collector then processed all 58 official detail pages: 58 successes, 0 errors. No custom headers or cookies were used. A repeated formation label is associated positionally with each official team rather than rejected as ambiguous. Cross-feed team reconciliation uses distinct team codes, not display names or source order, so official name aliases do not block loading; Start List names and order remain canonical for generated records. The regression test covers the NZL–USA event-unit whose USA name differs between feeds.
 - **Requirement traceability:** FR-003, FR-004, FR-006, FR-010.
 
 ### TASK-007 — Mapping records and enforcing completeness and determinism
@@ -115,17 +115,17 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-008 — Building the match review interface and states
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Provide the user-triggered workflow and clear, accessible result review.
 - **Scope:** Add load/generate controls, list and detail inspection of source facts and generated records, and distinct loading, empty, error, and incomplete states.
 - **Expected files/areas:** `review` feature/components, application state owner, and UI tests.
 - **Dependencies:** TASK-005, TASK-006, TASK-007.
 - **Acceptance criteria:**
-  - [ ] The user can trigger loading and generation.
-  - [ ] Each match and its generated output are easy to review, and source facts used for mapping are inspectable.
-  - [ ] Loading, valid empty, retrieval/parsing error, and incomplete/ambiguous states are distinguishable.
-  - [ ] The UI is keyboard operable and exposes state changes accessibly.
-- **Tests and verification:** Component/integration tests for the user flow and states; keyboard and accessibility checks.
+  - [x] The user can trigger loading and generation.
+  - [x] Each match and its generated output are easy to review, and source facts used for mapping are inspectable.
+  - [x] Loading, valid empty, retrieval/parsing error, and incomplete/ambiguous states are distinguishable.
+  - [x] The UI is keyboard operable and exposes state changes accessibly.
+- **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (3 files, 16 tests); `npm run build --prefix .\web` passed without budget warnings; `npx prettier --check .\web\src\app\app.ts .\web\src\app\app.html .\web\src\app\app.css .\web\src\app\app.spec.ts .\web\src\styles.css` passed; `git diff --check` passed. UI tests cover user-triggered loading, the empty state, retrieval failure, complete and incomplete fixture-backed match review, source/provenance inspection, native keyboard-operable controls, and announced state regions. The tests mock the source adapter; live retrieval through the headed local formation collector was not repeated for this UI task.
 - **Requirement traceability:** FR-001, FR-002, FR-007, FR-008, FR-010, NFR-003.
 
 ### TASK-009 — Exporting approved JSON
@@ -172,6 +172,23 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - **Tests and verification:** Review documentation against source behavior, approved contracts, and exported output.
 - **Requirement traceability:** FR-011.
 
+
+### TASK-012 — Generating per-match API request descriptors
+
+- **Status:** Blocked
+- **Goal:** Let QA review the API request target for each match in addition to its expected JSON response.
+- **Scope:** After completion of the main scope, obtain and document the authoritative API contract for the HTTP method, route template, and match identifier/parameter mapping. Then generate a request descriptor for each eligible match and expose it in the UI and export without changing the `docs/example.json` response-object schema. Do not infer routes, methods, or output shape from the response example.
+- **Expected files/areas:** API contract documentation, match request-descriptor model/generator, review UI, export, and tests.
+- **Dependencies:** TASK-009, TASK-010, TASK-011, and an authoritative API contract.
+- **Acceptance criteria:**
+  - [ ] The HTTP method, route template, parameter mapping, and descriptor output shape are documented from an authoritative API contract and approved.
+  - [ ] Each eligible match receives a descriptor that follows the documented contract exactly; no URL or method is guessed.
+  - [ ] The UI displays each descriptor alongside its corresponding match.
+  - [ ] Export includes descriptors in the explicitly approved shape while preserving the existing expected-response JSON schema.
+  - [ ] Tests verify descriptor generation and deterministic association with match records.
+- **Tests and verification:** Add contract-backed unit and UI/export tests; verify generated descriptors against the authoritative API contract.
+- **Requirement traceability:** Post-scope improvement; the original phrase “expected API endpoint” is ambiguous and `docs/example.json` does not define a request URL or method.
+
 ## Milestones
 
 1. **Contract and source-discovery gate:** TASK-001 and TASK-002 complete; JSON access is verified in the Angular runtime. The local formation collector is approved for TASK-006 integration.
@@ -186,4 +203,5 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - Approved scope is 58 finished fixtures across both categories (32 men's, 26 women's); exclude the two rescheduled medal placeholders with no teams. Reconcile and identify fixtures by unique official event-unit code because the grid feed repeats rows.
 - The inspected result JSON covers scores, scorers/assists, teams, coaches, and athletes; formation is rendered by the official Start List view but was not a field in the result JSON. The `.formation-text` selector and team-order association were validated across all 58 eligible detail pages in TASK-006.
 - Angular with TypeScript, the web application format, and the local headed Playwright collector are approved. The deployment target remains unspecified.
+- `docs/project-description.md` uses the ambiguous phrase “expected API endpoint”; `docs/example.json` defines a match JSON response shape but provides no API route or HTTP method. TASK-012 is explicitly post-scope and blocked until the authoritative API contract and descriptor output shape are available.
 - The bonus API comparison is excluded unless separately approved and API details are supplied.

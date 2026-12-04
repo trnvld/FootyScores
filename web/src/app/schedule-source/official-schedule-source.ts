@@ -99,18 +99,19 @@ async function fetchInBatches<T, R>(
   return results;
 }
 
-function sameTeams(
-  left: readonly [OfficialSourceTeam, OfficialSourceTeam],
-  right: readonly [OfficialSourceTeam, OfficialSourceTeam],
+export function assertSameTeamCodes(
+  left: readonly [Pick<OfficialSourceTeam, 'code'>, Pick<OfficialSourceTeam, 'code'>],
+  right: readonly [Pick<OfficialSourceTeam, 'code'>, Pick<OfficialSourceTeam, 'code'>],
   eventUnitCode: string,
 ): void {
+  const startListCodes = left.map(({ code }) => code).sort();
+  const dayScheduleCodes = right.map(({ code }) => code).sort();
   if (
-    left[0].code !== right[0].code ||
-    left[1].code !== right[1].code ||
-    left[0].name !== right[0].name ||
-    left[1].name !== right[1].name
+    new Set(startListCodes).size !== 2 ||
+    new Set(dayScheduleCodes).size !== 2 ||
+    startListCodes.some((code, index) => code !== dayScheduleCodes[index])
   ) {
-    throw new Error(`Day-schedule teams do not match the start list for ${eventUnitCode}`);
+    throw new Error(`Day-schedule team codes do not match the start list for ${eventUnitCode}`);
   }
 }
 
@@ -306,7 +307,7 @@ export class OfficialScheduleSource {
       if (dayUnit.kickoff !== match.kickoff) {
         throw new Error(`Start-time mismatch between sources for ${match.eventUnitCode}`);
       }
-      sameTeams(match.teams, dayUnit.teams, match.eventUnitCode);
+      assertSameTeamCodes(match.teams, dayUnit.teams, match.eventUnitCode);
       return { match, dayUnit };
     });
     assertScheduleReconciliation(

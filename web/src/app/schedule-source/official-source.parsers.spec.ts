@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import fixture from './fixtures/paris-2024-verified.json';
-import { OfficialScheduleSource } from './official-schedule-source';
+import { assertSameTeamCodes, OfficialScheduleSource } from './official-schedule-source';
 import {
   assertScheduleReconciliation,
   parseOfficialDaySchedule,
@@ -10,6 +10,29 @@ import {
 } from './official-source.parsers';
 
 describe('official schedule source parsers', () => {
+  it('reconciles team identity by code despite official display-name differences', () => {
+    const startListTeams = [
+      { code: 'FBLMTEAM11--NZL01', name: 'New Zealand' },
+      { code: 'FBLMTEAM11--USA01', name: 'United States of America' },
+    ] as const;
+    const dayScheduleTeams = [
+      { code: 'FBLMTEAM11--NZL01', name: 'New Zealand' },
+      { code: 'FBLMTEAM11--USA01', name: 'United States' },
+    ] as const;
+    const eventUnitCode = 'FBLMTEAM11------------GPA-000400--';
+
+    expect(() =>
+      assertSameTeamCodes(startListTeams, dayScheduleTeams, eventUnitCode),
+    ).not.toThrow();
+    expect(() =>
+      assertSameTeamCodes(
+        startListTeams,
+        [dayScheduleTeams[1], dayScheduleTeams[0]],
+        eventUnitCode,
+      ),
+    ).not.toThrow();
+  });
+
   it('classifies the provenance-backed football grid and start-list inventory', () => {
     const grid = parseOfficialGrid(fixture.grid);
     const startList = parseOfficialStartList(fixture.startList);
