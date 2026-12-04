@@ -95,6 +95,61 @@
         </dl>
       </details>
 
+      @if (exportPlan(); as plan) {
+        <section class="export-panel coverage-details" aria-labelledby="export-heading">
+          <div>
+            <h3 id="export-heading">Export JSON</h3>
+            @if (plan.kind === 'full') {
+              <p role="status">
+                Full export ready: {{ plan.includedCount }} of {{ plan.eligibleCount }} eligible
+                matches.
+              </p>
+            } @else if (plan.kind === 'partial') {
+              <p role="status">
+                Partial export: {{ plan.includedCount }} complete records included;
+                {{ plan.excludedEventUnitCodes.length }} event units excluded.
+              </p>
+              <details class="excluded-codes">
+                <summary>Excluded event-unit codes</summary>
+                <ul>
+                  @for (eventUnitCode of plan.excludedEventUnitCodes; track eventUnitCode) {
+                    <li>
+                      <code>{{ eventUnitCode }}</code>
+                    </li>
+                  }
+                </ul>
+              </details>
+            } @else {
+              @if (plan.reason === 'no-eligible-matches') {
+                <p role="status">
+                  JSON export is unavailable because there are no eligible matches.
+                </p>
+              } @else if (plan.reason === 'no-complete-records') {
+                <p role="status">
+                  JSON export is unavailable because there are no complete records.
+                </p>
+              } @else {
+                <p role="status">
+                  JSON export is unavailable because schedule coverage is inconsistent.
+                </p>
+              }
+            }
+            @if (exportFeedback(); as feedback) {
+              <p role="status" aria-live="polite">{{ feedback }}</p>
+            }
+          </div>
+          @if (plan.kind === 'full') {
+            <button class="primary-button" type="button" (click)="downloadExport()">
+              Download JSON
+            </button>
+          } @else if (plan.kind === 'partial') {
+            <button class="primary-button" type="button" (click)="downloadExport()">
+              Download partial JSON
+            </button>
+          }
+        </section>
+      }
+
       @if (result.evaluations.length === 0) {
         <p class="empty-state" role="status">
           No eligible football matches were returned by the official schedule.

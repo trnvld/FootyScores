@@ -130,16 +130,16 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-009 — Exporting approved JSON
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Let users export the generated records in the approved machine-readable shape.
 - **Scope:** Serialize and download only results allowed by the approved completeness policy; use the approved top-level container and record schema.
 - **Expected files/areas:** `export` feature and serialization tests.
 - **Dependencies:** TASK-001, TASK-004, TASK-007.
 - **Acceptance criteria:**
-  - [ ] User-initiated export produces syntactically valid JSON in the approved output shape.
-  - [ ] Exported records retain the approved schema and deterministic order.
-  - [ ] Empty, failed, or incomplete results follow the approved export policy and are not represented as a successful complete export.
-- **Tests and verification:** Parse exported JSON and assert its container, keys, nesting, ordering, and missing-value behavior.
+  - [x] User-initiated export produces syntactically valid JSON in the approved output shape.
+  - [x] Exported records retain the approved schema and deterministic order.
+  - [x] Empty, failed, or incomplete results follow the approved export policy and are not represented as a successful complete export.
+- **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (4 files, 21 tests); `npm run build --prefix .\web` passed without budget warnings; targeted Prettier checks and `git diff --check` passed. Tests parse full and partial exports as top-level arrays, verify included/excluded counts and codes, ensure empty and no-complete-record results are not exportable, and exercise the Blob download with the deterministic filename.
 - **Requirement traceability:** FR-009, NFR-001, NFR-003, NFR-004.
 
 ### TASK-010 — Verifying the end-to-end workflow

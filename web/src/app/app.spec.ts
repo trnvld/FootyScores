@@ -114,6 +114,9 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.empty-state')?.textContent).toContain(
       'No eligible football matches',
     );
+    expect(fixture.nativeElement.querySelector('.export-panel')?.textContent).toContain(
+      'there are no eligible matches',
+    );
   });
 
   it('surfaces retrieval and parsing failures as an accessible error state', async () => {
@@ -157,6 +160,15 @@ describe('App', () => {
     expect(
       fixture.nativeElement.querySelector('.source-details .json-panel')?.textContent,
     ).toContain('Geoffroy-Guichard Stadium');
+    expect(fixture.nativeElement.querySelector('.export-panel')?.textContent).toContain(
+      'Partial export: 1 complete records included; 57 event units excluded',
+    );
+    expect(fixture.nativeElement.querySelector('.excluded-codes')?.textContent).toContain(
+      'FBLMTEAM11',
+    );
+    expect(fixture.nativeElement.querySelector('.export-panel button')?.textContent).toContain(
+      'Download partial JSON',
+    );
     expect(fixture.nativeElement.querySelector('.source-details a')?.getAttribute('href')).toBe(
       new URL(verifiedSource.detailUrl, verifiedSource.source.origin).href,
     );
@@ -183,6 +195,10 @@ describe('App', () => {
       'lineups.home.formation',
     );
     expect(fixture.nativeElement.querySelector('#record-heading')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.export-panel button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.export-panel')?.textContent).toContain(
+      'there are no complete records',
+    );
     expect(
       fixture.nativeElement.querySelector('.source-details .json-panel')?.textContent,
     ).toContain('The official Start List formation was unavailable');
