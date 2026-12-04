@@ -52,17 +52,17 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-004 — Defining field mapping and incomplete-record behavior
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Approve how verified schedule facts map to the sample record and how unavailable facts are handled.
-- **Scope:** Map source fields to the nested `docs/example.json` structure; distinguish source facts from unsupported fields; decide whether missing fields are omitted, null, reported as incomplete, or block record generation/export. Do not add a secondary data source unless explicitly approved.
+- **Scope:** Map source fields to the nested `docs/example.json` structure; distinguish source facts from unsupported fields; define incomplete-record display and full/partial export behavior. Do not add a secondary data source unless explicitly approved.
 - **Expected files/areas:** Data requirements/business rules in `specs/specification.md`; record mapper contract during implementation.
 - **Dependencies:** TASK-001, TASK-002.
 - **Acceptance criteria:**
-  - [ ] Every generated field has an approved source mapping or approved missing-value rule.
-  - [ ] No Olympic match value is copied from the LaLiga sample or otherwise fabricated.
-  - [ ] The output record's keys, nesting, and permitted optionality are explicitly defined.
-  - [ ] The policy for incomplete records and export is documented and testable.
-- **Tests and verification:** Field-by-field mapping review against the captured official data and the example schema; later add missing-field and schema tests.
+  - [x] Every generated field has an approved source mapping or approved missing-value rule.
+  - [x] No Olympic match value is copied from the LaLiga sample or otherwise fabricated.
+  - [x] The output record's keys, nesting, and permitted optionality are explicitly defined; `scorers[].assist` alone is optional.
+  - [x] Incomplete matches remain reviewable; full export requires all 58 records, while partial export is explicit and includes complete records only with coverage diagnostics.
+- **Tests and verification:** Field-by-field mapping was reviewed against the captured official data and `docs/example.json`; `git diff --check -- specs` passed. Implementation must add missing-field, partial/full export, and schema tests.
 - **Requirement traceability:** FR-005, FR-008, FR-009, FR-011, NFR-004.
 
 ### TASK-005 — Selecting the framework and creating the application scaffold

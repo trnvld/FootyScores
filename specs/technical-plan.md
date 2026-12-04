@@ -66,7 +66,7 @@ Keep three conceptual forms separate:
 
 No persistent storage is proposed. Keep fetched and derived data in application memory for the active session; export is user-initiated. This avoids adding a backend/database before the workflow requires one.
 
-The output sample has no match-identifier field or null/omission convention. Use the unique official event-unit code only as an internal identity and coverage key; do not add it to the generated record. The approved scope includes both men's and women's competitions and excludes the two rescheduled medal placeholders without teams. Output side mapping, scorer-minute/type conversions, and incomplete-record behavior remain unresolved.
+The output sample has no match-identifier field or null/omission convention. Use the unique official event-unit code only as an internal identity and coverage key; do not add it to the generated record. The approved output field mapping and optionality are specified in `specs/specification.md`. All fields are required except `scorers[].assist`. Keep incomplete matches reviewable; enable full export only when all 58 are complete, otherwise allow explicitly labelled partial export of complete records with coverage diagnostics. Never fill unavailable values with `null`, empty strings, or guesses.
 
 ## 7. API and integration contracts
 
@@ -80,16 +80,18 @@ The output sample has no match-identifier field or null/omission convention. Use
 - The 58 grid entries reconcile with the 58 finished event units by timestamp and gender across 37 start-slot groups, with no count differences. Repeated grid rows therefore must not be deduplicated as matches; use the detailed event-unit code as the internal match identity.
 - The approved match inventory comprises the 58 finished fixtures: 32 men's and 26 women's. Exclude the two `VICTMEDAL` event units marked `RESCHEDULED` that have no teams.
 - An official match-detail route referenced by the schedule data naturally requests `RES_ByRSC_H2H~comp=OG2024~disc=FBL~rscResult=<event-unit-code>~lang=ENG.json`. The inspected payload includes the event-unit identity, schedule/status/location, periods, play-by-play, and two team items with results, coaches, and athletes. Athlete records expose names, shirt numbers, position entries, and a `STARTER` flag; goal actions expose scorer/assist roles. The result JSON did not contain a formation key, but the official Start List view rendered a formation for each team without making another JSON request.
-- The competition configuration includes code `OG2024`, timezone `Europe/Paris`, and path `paris-2024`, but no explicit `competition.name` or `season` properties. The page title identifies Paris 2024 Olympics.
+- The competition configuration includes code `OG2024`, timezone `Europe/Paris`, and path `paris-2024`, but no explicit `competition.name` or `season` properties. The page title identifies Paris 2024 Olympics; the user-approved output mapping uses that title and its year.
 - The successful response included `Access-Control-Allow-Origin: *`, but it was requested by the schedule page in a same-origin browser context. Access from the selected application runtime remains unverified. Revalidate it after framework selection and before integration; do not treat the header alone as proof that the app can load the resource.
 - The user has authorized the official site's football schedule/detail pages and their requests. No non-Olympics source was used. Do not implement a guessed parser or bypass access controls.
 - The page's displayed match time changed with the browser timezone while the raw ISO timestamp remained fixed. Use raw source timestamps for generated output; do not parse localized time labels.
-- Remaining source-to-record decisions include mapping ordered teams to `home`/`away`, stoppage-time minute conversion, goal `type` categories, DOM extraction of formation, and competition/round labels. A server-side adapter is a possible architecture only if it accesses the approved source through a permitted method; it does not resolve these mapping decisions.
+- The source-to-record mapping and incomplete-record/export policy are approved in `specs/specification.md`. A server-side adapter is a possible architecture only if it accesses the approved source through a permitted method; it does not change those rules.
 
 ### Generated output
 
 - Preserve the nested record structure enumerated in `specs/specification.md` and shown in `docs/example.json`.
 - Export the collection as a top-level JSON array of those match objects.
+- Require every sample field except optional `scorers[].assist`; emit no extra identity, status, or completeness properties.
+- Keep incomplete source-derived candidates reviewable. Full export requires all 58 eligible records to be complete; partial export contains complete records only, clearly reports coverage in the interface, and does not add metadata to the JSON array.
 - The event-unit code is for internal identity/coverage only; the sample record has no match-identifier field. No API URL or route template has been specified.
 - Sort by the instant represented by the official kickoff timestamp, respecting its explicit offset, ascending; break ties by event-unit code in ascending lexical order. Do not use browser-local display time.
 - The bonus API comparison is deferred until the tested API's URL, authentication, and comparison contract are supplied and the feature is approved.
@@ -106,7 +108,7 @@ Distinct user-visible outcomes:
 - **Results:** all outputs meet the approved completeness policy.
 - **Empty:** a successful, valid load contains no football matches.
 - **Error:** retrieval or parsing failed; do not present this as an empty successful result.
-- **Incomplete/ambiguous:** candidate entries or fields cannot be safely classified/mapped. Exact export behavior is blocked on the open specification decision.
+- **Incomplete/ambiguous:** show the match, its available source facts, and missing/ambiguous required fields. Full export is available only when all 58 eligible matches are complete; otherwise, allow an explicitly labelled partial export of complete records with included/excluded counts and event-unit codes. Do not insert `null`, empty-string, or invented field values.
 
 All transient state is held in memory. The ordering algorithm and stable tie-breaker are approved as documented above.
 
@@ -158,9 +160,9 @@ No test/build command can currently be confirmed because the repository has no a
 | Risk | Impact | Mitigation / gate |
 |---|---|---|
 | Standard/headless requests returned 403, while headed Chromium succeeded. | Retrieval behavior may differ in the eventual application runtime. | Revalidate in the selected runtime before source integration; do not bypass access controls. |
-| Formation is rendered on the official Start List view but was not present as a key in the inspected result JSON. | A JSON-only adapter cannot populate the sample's formation field without deriving or omitting it. | Prefer extracting the official rendered formation; get approval before implementing DOM parsing or a different missing-field policy. |
+| Formation is rendered on the official Start List view but was not present as a key in the inspected result JSON. | A JSON-only adapter cannot populate the sample's formation field without deriving or omitting it. | Extract formation from the official Start List DOM as approved; if it is absent there, apply the approved incomplete-record policy. |
 | The 60-row start list includes 58 finished matches and two empty rescheduled medal placeholders. | Including placeholders as matches would create records without teams or results. | The approved rule excludes the two placeholders; reconcile output against the 58 eligible event-unit codes. |
-| The sample's home/away sides, scorer type, and numeric minute do not exactly match the source's team ordering, action codes, and stoppage-time strings. | A mapper could silently transform or misrepresent source facts. | Approve explicit source-to-output conversions before mapping/export. |
+| The sample's home/away sides, scorer type, and numeric minute do not exactly match the source's team ordering, action codes, and stoppage-time strings. | A mapper could silently transform or misrepresent source facts. | Implement the approved mappings from `specs/specification.md` and test that unsupported distinctions are not inferred. |
 | The 58 grid rows contain 21 repeated copies, while the detailed event-unit codes are unique. | Grid rows alone are unsuitable for unique-match coverage checks. | Use the official event-unit code internally for identity and reconcile against the detailed schedule inventory. |
 | Browser cross-origin or source access restrictions. | Browser-only retrieval may fail despite the observed same-origin page request. | Validate first; evaluate a constrained server-side adapter only for a permitted route. |
 | No application scaffold or dependency metadata exists. | Versions, commands, and architecture conventions are not established. | Approve framework, then scaffold and pin compatible supported versions as a separate task. |
@@ -168,7 +170,5 @@ No test/build command can currently be confirmed because the repository has no a
 ## 15. Decisions requiring approval
 
 1. Confirm the web-application format and whether Angular with TypeScript is an acceptable framework proposal.
-2. Define behavior for schedule fields absent from the official source, including whether incomplete records may be exported and how absent values are encoded.
-3. Confirm whether a constrained server-side adapter is acceptable if browser access is not viable, provided it accesses only the official source through a permitted method.
-4. Decide whether the bonus comparison feature is in scope and provide API details if so.
-5. Confirm remaining mappings: side ordering, scorer minute/type, DOM-derived formations, and competition/round labels.
+2. Confirm whether a constrained server-side adapter is acceptable if browser access is not viable, provided it accesses only the official source through a permitted method.
+3. Decide whether the bonus comparison feature is in scope and provide API details if so.

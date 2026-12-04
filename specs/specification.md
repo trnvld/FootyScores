@@ -87,6 +87,15 @@ No separate throughput, availability, supported-browser, or retention targets ar
 - Both men's and women's football competitions are in scope; the official inventory contains 32 finished men's and 26 finished women's fixtures.
 - Only finished fixtures with teams are match records; exclude the two `VICTMEDAL` entries marked `RESCHEDULED` that have no teams.
 - Identify each fixture by its unique official event-unit code, not by kickoff timestamp; distinct fixtures can share a start slot.
+- For the neutral-site Olympic matches, map the official source's first ordered team item to `teams.home` (and its lineup) and the second to `teams.away` (and its lineup); this is a schema mapping, not a claim of home advantage.
+- Store scorer minutes as numeric elapsed minutes; for example, official stoppage notation `45' +2` maps to `47`.
+- Map scorer type to `penalty` when the official action identifies a penalty, and to generic `goal` for other goals; do not infer `open_play` or `header` from the inspected source.
+- Obtain each team's formation from the rendered official Start List view's DOM; formation is not available in the inspected match-result JSON.
+- Map `competition.name` to the official page title (`Paris 2024 Olympics`), `competition.season` to `2024`, and `competition.round` to the official phase/round label for that match.
+- Map the official `FINISHED` status to `FT` in the generated record, matching the sample's status convention.
+- Map `venue.name` and `venue.city` from the official match's venue name and location label, preserving the source values.
+- Keep all eligible matches and available source facts reviewable, even when some match records are incomplete.
+- Enable a full 58-match export only when every required field is available. If some matches are incomplete, allow a clearly labelled partial export containing complete records only, and report the included/excluded counts and excluded event-unit codes. Never fill missing required fields with `null`, empty strings, or invented values.
 - The output record structure is derived from the literal JSON shape in `docs/example.json`; its LaLiga values are sample data and must not be reused as Olympic match data.
 - Each generated endpoint is one match JSON object; the exported collection is a top-level array.
 - Compare generated internal event-unit codes against the eligible official inventory: every eligible code must appear exactly once, with no ineligible codes.
@@ -129,7 +138,7 @@ The 58 grid rows contain only 37 distinct row objects; 21 are repeated copies. T
 
 The successful schedule-data response included `Access-Control-Allow-Origin: *`, but it was requested within the official page's browser context. Access from the eventual application runtime remains to be verified. The rendered match time changed with the browser's configured timezone while the raw schedule timestamp remained fixed; generated `kickoff` should use the source ISO timestamp, not localized display text.
 
-The official source identifies 58 finished fixtures and the inventory reconciles with the grid by start-slot/category counts, but only one match-detail response has been inspected in depth; all-fixture field consistency still requires validation. The approved scope includes both men's and women's fixtures and excludes the two empty medal placeholders. Remaining mapping decisions include how to encode stoppage-time scorer minutes in the sample's numeric field and what `scorers[].type` value to use when the source distinguishes penalties from other goals but not the sample's `open_play`/`header` categories. The required formation is visible in the official page but is not present as a field in the inspected result JSON. Do not infer or fabricate unavailable values.
+The official source identifies 58 finished fixtures and the inventory reconciles with the grid by start-slot/category counts, but only one match-detail response has been inspected in depth; all-fixture field consistency still requires validation. The approved scope includes both men's and women's fixtures and excludes the two empty medal placeholders. Mapping decisions for team order, stoppage-time minutes, scorer types, formations, competition labels, and missing values are documented below. Do not infer or fabricate unavailable values.
 
 ### Record structure derived from `docs/example.json`
 
@@ -149,9 +158,34 @@ lineups:
     startingXI[] and bench[] entries: name, number, position
 ```
 
-The sample uses strings for names, labels, and kickoff; numeric values for score, scorer minute, and player number; arrays for scorers and players. It provides no match identifier, endpoint URL, route template, or missing-value convention. It demonstrates that `assist` is not present on every scorer entry, but does not define optionality for other fields or null handling.
+The sample uses strings for names, labels, and kickoff; numeric values for score, scorer minute, and player number; arrays for scorers and players. It provides no match identifier, endpoint URL, route template, or missing-value convention. By approved rule, `scorers[].assist` is the only optional key; every other field in the sample structure is required. An empty array is valid only when the official source confirms there are no entries; missing required data is not represented as an empty value, `null`, or an empty string.
 
 The competition, venue, score, scorers, and lineup values in the sample are LaLiga/Real Madrid/Sevilla example content. They are schema examples only and are not Olympic match facts.
+
+### Approved source-to-record mapping
+
+| Output path | Official source and mapping rule |
+|---|---|
+| `competition.name` | Use the official page title, `Paris 2024 Olympics`. |
+| `competition.season` | Use `2024`, the year in the official competition title. |
+| `competition.round` | Use the official phase/round label for the match. |
+| `venue.name`, `venue.city` | Use the official venue name and location label verbatim. |
+| `kickoff` | Use the official ISO start timestamp verbatim, including its offset. |
+| `status` | Map official `FINISHED` to `FT`. |
+| `teams.home`, `teams.away` | Map the first and second ordered official team items, respectively; this does not assert home advantage. Use the same order for `lineups.home` and `lineups.away`. |
+| `score.home`, `score.away` | Use the full-time result for the corresponding ordered team. |
+| `score.halfTime.home`, `score.halfTime.away` | Use the first-half period result for the corresponding ordered team. |
+| `scorers[]` | Include one entry per official goal action, with source-linked team and player names. Map an official assist when present; omit `assist` when the source has none. |
+| `scorers[].minute` | Store numeric elapsed minutes; e.g., `45' +2` becomes `47`. |
+| `scorers[].type` | Use `penalty` when identified as a penalty by the official action; use generic `goal` for other goals. Do not infer `open_play` or `header`. |
+| `lineups.<side>.team` | Use the corresponding ordered team name. |
+| `lineups.<side>.formation` | Extract the official formation from the rendered Start List view's DOM. |
+| `lineups.<side>.coach` | Use the official coach value for that team. |
+| `lineups.<side>.startingXI[]` | Use official roster athletes marked `STARTER`. |
+| `lineups.<side>.bench[]` | Use the other athletes listed in the official match roster. |
+| `startingXI[]` / `bench[]` player fields | Use official player name, shirt number, and displayed position; preserve source labels. |
+
+Keep the event-unit code as internal identity and coverage data; do not add it or other fields to the generated record. Every sample field is required except `scorers[].assist`. Missing required source data marks that match incomplete. Keep all matches and their available facts reviewable; enable full export only when all 58 are complete. When some are incomplete, allow a clearly labelled partial export containing complete records only, and report included/excluded counts and excluded event-unit codes in the interface. Do not add a completeness flag or diagnostics to the JSON object or array.
 
 ## 10. Edge cases and failure states
 
@@ -160,10 +194,10 @@ The competition, venue, score, scorers, and lineup values in the sample are LaLi
 - Schedule entries are incomplete, malformed, or missing values needed by the sample structure.
 - Classification labels do not clearly identify football, or entries cannot be classified with confidence.
 - Repeated identical grid rows contrast with 60 unique detailed event-unit codes; the two empty medal placeholders are excluded from match output.
-- The official detail page supplies most required facts, but its formation is rendered in the UI rather than exposed as a field in the inspected result JSON.
-- Browser-local time rendering, stoppage-time notation, and the sample's home/away and scorer-type fields require explicit mapping rules.
+- The official detail page supplies most required facts, but its formation is rendered in the UI rather than exposed as a field in the inspected result JSON; DOM extraction may fail if the page changes.
+- Browser-local time rendering, stoppage-time notation, and the sample's home/away and scorer-type fields have approved mapping rules; tests must ensure they are applied without altering source facts.
 - JSON export is attempted when no results exist or after a failed/incomplete load.
-- The source and sample differ in field semantics: displayed formation is DOM-rendered, score/team ordering needs confirmation, stoppage time is textual while the sample minute is numeric, and scorer types are less specific than the sample examples.
+- The source and sample differ in field semantics: formation is DOM-rendered, stoppage time is textual while the sample minute is numeric, and source goal types are less specific than some sample examples. The approved mappings preserve only source-supported distinctions.
 
 ## 11. Application-format evaluation
 
@@ -177,13 +211,8 @@ The competition, venue, score, scorers, and lineup values in the sample are LaLi
 
 ## 12. Open questions
 
-1. Should source team order (the two ordered team items) map to `teams.home`/`teams.away`, even though Olympic football fixtures are neutral-site matches?
-2. How should stoppage-time values such as `45' +2` map to the sample's numeric `scorers[].minute` field: numeric elapsed minute (47), base minute (45), or a revised string contract?
-3. What `scorers[].type` values should be used? The source distinguishes penalty actions from other goals but does not expose the sample's `open_play`/`header` categories in the inspected response.
-4. Should official rendered formation text be extracted from the detail-page DOM, or may formation be omitted/marked incomplete if it is unavailable in the JSON resource?
-5. What exact `competition.name`, `season`, and `round` values should be emitted from the official competition code, page title, phase, and match number?
-6. Which runtime/access method is acceptable if the selected application's own runtime cannot retrieve the official resources? No other source or access-control workaround is assumed.
-7. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
+1. Which runtime/access method is acceptable if the selected application's own runtime cannot retrieve the official resources? No other source or access-control workaround is assumed.
+2. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
 
 ## 13. Assumptions
 
