@@ -155,6 +155,18 @@ describe('App', () => {
       'Paris 2024 Olympics',
     );
     expect(
+      Array.from(
+        fixture.nativeElement.querySelectorAll(
+          '.source-request-list dd',
+        ) as NodeListOf<HTMLElement>,
+      ).map((element) => element.textContent?.trim()),
+    ).toEqual([
+      verifiedSource.source.gridUrl,
+      verifiedSource.source.startListUrl,
+      verifiedSource.source.dayUrl,
+      verifiedSource.source.resultUrl,
+    ]);
+    expect(
       fixture.nativeElement.querySelector('.source-details .json-panel')?.textContent,
     ).toContain('Geoffroy-Guichard Stadium');
     expect(fixture.nativeElement.querySelector('.export-panel')?.textContent).toContain(
@@ -185,6 +197,7 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('#incomplete-heading')?.textContent).toContain(
       'Record is incomplete',
     );
+    expect(fixture.nativeElement.querySelector('.source-requests')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.incomplete-panel')?.getAttribute('role')).toBe(
       'status',
     );

@@ -168,38 +168,35 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (5 files, 23 tests); `npm run build --prefix .\web` passed; targeted `npx prettier --check` passed; `git diff --check` passed. The new fixture-to-export integration test parses official source data, generates and reviews the record in the UI, and verifies the downloaded top-level JSON array. The official fixture and user-supplied payload confirm both formation values for Argentina–Morocco. Formation coverage across all 58 result payloads has not been revalidated after switching to direct JSON parsing; missing or ambiguous values remain explicitly incomplete. A direct external fetch of the known result URL returned HTTP 403, so no live request workaround or browser-based run was attempted. Existing semantic UI tests cover native buttons and status/error announcements; no separate screen-reader or automated axe audit is configured.
 - **Requirement traceability:** All approved functional and non-functional requirements.
 
-### TASK-011 — Showing source requests and API request descriptors
+### TASK-011 — Showing official source requests per match
 
-- **Status:** Blocked (target API descriptor; source-request visibility is actionable)
-- **Goal:** Let QA distinguish the official-source requests used to build each match from the target FootyScores API request descriptor.
-- **Scope:** Show the official JSON request URLs used for each match (`grid`, `startList`, its `daySchedule`, and `result`) above the generated match JSON in the review UI, using existing provenance data. Label these as source requests, not requests to the tested API; do not add them to the generated match object or export. Separately, show a target API request descriptor only after obtaining and approving its authoritative method, route template, and match-identifier/parameter mapping. Do not infer routes, methods, or descriptor shape from `docs/example.json`; keep any descriptor outside the match object and export.
-- **Expected files/areas:** Source provenance presentation, API contract documentation, match request-descriptor model/generator, review UI, and tests.
-- **Dependencies:** TASK-006, TASK-008, TASK-009, and TASK-010. An authoritative target API contract is additionally required only for the target API descriptor.
+- **Status:** Done
+- **Goal:** Let QA inspect the official JSON requests used to build each match separately from the expected API JSON object.
+- **Scope:** Show the actual official JSON request URLs (`grid`, `startList`, applicable `daySchedule`, and `result`) above each generated match JSON in the review UI. Keep this provenance separate from the generated object and export. The expected API endpoint is the match JSON object defined by `docs/example.json`; do not invent an HTTP method or route.
+- **Expected files/areas:** Source provenance presentation, review UI, and tests.
+- **Dependencies:** TASK-006, TASK-008, TASK-009, and TASK-010.
 - **Acceptance criteria:**
-  - [ ] Each match displays the exact official JSON source requests used to build it, separately from the generated response object.
-  - [ ] Source request provenance is not inserted into the generated match object or exported JSON array.
-  - [ ] If an authoritative target API contract becomes available, its method, route template, parameter mapping, and descriptor output shape are documented and approved before implementation.
-  - [ ] Target API descriptors follow the approved contract exactly; no URL or method is guessed.
-  - [ ] The UI clearly distinguishes source requests from any target API descriptor.
-  - [ ] Any target API descriptor is displayed separately from the match JSON and is not included in the export unless the output contract is separately approved and the specification updated.
-  - [ ] Tests verify source-request association and, when the target API contract is available, descriptor generation and deterministic match association.
-- **Tests and verification:** Verify displayed source URLs against existing provenance fields. Add contract-backed unit and UI/export tests for target descriptors only if the authoritative API contract is supplied.
-- **Requirement traceability:** FR-013. The required expected match JSON is generated and reviewable under FR-005/FR-007; `docs/example.json` defines its response shape but no target API request URL or HTTP method.
+  - [x] Each selected match displays the exact official JSON source requests used to build it above its generated record.
+  - [x] Source requests are shown for both complete and incomplete matches.
+  - [x] Source request provenance is not inserted into the generated match object or exported JSON array.
+  - [x] Tests verify the four displayed URLs against the verified source fixture and confirm the generated/exported match object is unchanged.
+- **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (5 files, 23 tests); `npm run build --prefix .\web` passed without CSS budget warnings; targeted Prettier checks passed; `git diff --check` passed. The UI displays the four actual source URLs above the output; the integration test verifies provenance is absent from the output and export.
+- **Requirement traceability:** FR-013, with FR-005 and FR-007 covering generation and review of the expected match JSON.
 
 ### TASK-012 — Documenting retrieval, ordering, assumptions, and limitations
 
 - **Status:** Not started
 - **Goal:** Provide final QA-facing documentation for reproducibility and safe use after the review workflow is established.
-- **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, export, and known limitations. Include the source-request display from TASK-011 and state explicitly that a target API request descriptor is unavailable until an authoritative API contract is provided.
+- **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, export, and known limitations. Include the source-request display from TASK-011 and clarify that the expected API endpoint is the match JSON object; the assignment does not define an HTTP method or route.
 - **Expected files/areas:** Project documentation and approved workflow documents.
-- **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009, and the source-request display portion of TASK-011. The missing target API contract does not block documenting the known behavior and limitation.
+- **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009, and the source-request display portion of TASK-011. No target API route contract is required; document that the assignment does not specify one.
 - **Acceptance criteria:**
   - [ ] Retrieval/parsing, source provenance, and the TASK-011 source-request display are documented accurately.
   - [ ] Ordering, mapping, output contract, and missing/inconsistent-data behavior match the implementation.
-  - [ ] Assumptions, access limitations, unsupported fields, and the unavailable target API request descriptor are explicit.
+  - [ ] Assumptions, access limitations, unsupported fields, and the absence of an assigned HTTP method/route are explicit; no route is invented.
   - [ ] `docs/project-description.md` and `docs/example.json` remain unchanged.
 - **Tests and verification:** Review documentation against source behavior, approved contracts, exported output, and the TASK-011 review UI.
-- **Requirement traceability:** FR-011 and documentation of FR-013; explicitly record that the target API request descriptor remains unavailable without an authoritative contract.
+- **Requirement traceability:** FR-011 and documentation of FR-013, alongside the expected match JSON contract in FR-005/FR-007.
 
 ## Milestones
 
@@ -207,7 +204,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 2. **Approved data rules:** TASK-003 and TASK-004 complete.
 3. **Application and core generation:** TASK-005 through TASK-007 complete.
 4. **Review and export:** TASK-008 and TASK-009 complete.
-5. **Documented handoff:** Complete the source-request display in TASK-011, then finish TASK-012 with the implemented behavior and any unresolved API-contract limitation documented.
+5. **Documented handoff:** TASK-011 source-request display is complete; finish TASK-012 by documenting the implemented behavior and the boundary between expected match JSON and an unspecified HTTP route.
 
 ## Blockers and decisions
 
@@ -215,5 +212,5 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - Approved scope is 58 finished fixtures across both categories (32 men's, 26 women's); exclude the two rescheduled medal placeholders with no teams. Reconcile and identify fixtures by unique official event-unit code because the grid feed repeats rows.
 - The supplied result JSON and saved fixture expose formations in each team's nested `eventUnitEntries`. Extraction is matched by official team code. The exact formation-field coverage across all 58 result payloads remains to be verified; missing values are shown as incomplete rather than fetched from rendered pages.
 - Angular with TypeScript and the web application format are approved. The deployment target remains unspecified.
-- The required expected match JSON is generated and reviewable under FR-005/FR-007; `docs/example.json` defines that response shape, not an API route or HTTP method. The target API request descriptor in TASK-011 is blocked until an authoritative API contract is supplied. This does not block displaying official-source requests or documenting that limitation in TASK-012.
+- The required expected match JSON is generated and reviewable under FR-005/FR-007; `docs/example.json` defines its response shape, not an HTTP route or method. The assignment does not require inventing a FootyScores route. Source requests shown by TASK-011 are the official Olympic JSON requests used to build the expected match records.
 - The bonus API comparison is excluded unless separately approved and API details are supplied.

@@ -198,6 +198,39 @@
                 <p>{{ selected.source.venue.name }} · {{ selected.source.venue.city }}</p>
               </header>
 
+              <section
+                class="source-requests source-details coverage-details"
+                aria-labelledby="source-requests-heading"
+              >
+                <h4 id="source-requests-heading">Official source JSON requests used</h4>
+                <dl class="source-request-list">
+                  <div>
+                    <dt>Grid JSON</dt>
+                    <dd>
+                      <code>{{ selected.source.provenance.grid }}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Football start list JSON</dt>
+                    <dd>
+                      <code>{{ selected.source.provenance.startList }}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Day schedule JSON</dt>
+                    <dd>
+                      <code>{{ selected.source.provenance.daySchedule }}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Match result JSON</dt>
+                    <dd>
+                      <code>{{ selected.source.provenance.result }}</code>
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
               @if (selected.status === 'complete') {
                 <p class="complete-panel" role="status">
                   All required source facts are available. This record matches the approved output

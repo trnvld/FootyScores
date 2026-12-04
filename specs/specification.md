@@ -44,8 +44,7 @@ Goals:
 - Implementing the FootyScores API itself.
 - Automatically comparing results against the tested API; this is a bonus and requires additional API details.
 - Using fabricated match data or silently substituting another data source.
-- Defining an API URL/path; the approved output is a match JSON object, not a request URL.
-- Including a FootyScores API request descriptor in a generated record or export; a separate UI descriptor is deferred until an authoritative API contract exists.
+- Defining the FootyScores API's HTTP method or route; the assignment asks for expected match JSON reference objects and provides no HTTP request contract.
 - Application implementation during this discovery/specification stage.
 
 ## 5. User journeys and workflows

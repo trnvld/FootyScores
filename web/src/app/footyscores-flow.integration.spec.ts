@@ -95,6 +95,19 @@ describe('FootyScores verified fixture-to-export flow', () => {
     );
     expect(preview.lineups.home.formation).toBe('4-4-2');
     expect(preview.lineups.away.formation).toBe('4-2-3-1');
+    expect(preview).not.toHaveProperty('provenance');
+    expect(
+      Array.from(
+        fixture.nativeElement.querySelectorAll(
+          '.source-request-list dd',
+        ) as NodeListOf<HTMLElement>,
+      ).map((element) => element.textContent?.trim()),
+    ).toEqual([
+      verifiedSource.source.gridUrl,
+      verifiedSource.source.startListUrl,
+      verifiedSource.source.dayUrl,
+      verifiedSource.source.resultUrl,
+    ]);
 
     const blobs: Blob[] = [];
     const createObjectURL = vi.fn((blob: Blob) => {

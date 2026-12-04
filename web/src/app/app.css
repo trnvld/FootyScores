@@ -243,6 +243,14 @@ summary {
   margin-bottom: 0.4rem;
 }
 
+.source-requests h4 {
+  margin: 0 0 0.75rem;
+}
+
+.source-request-list dt {
+  font-weight: 700;
+}
+
 .complete-panel,
 .incomplete-panel {
   margin: 1rem 0;
