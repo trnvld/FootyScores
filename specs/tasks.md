@@ -1,0 +1,188 @@
+# Implementation Tasks
+
+- **Status:** Approved
+- **Last updated:** 2026-12-04
+
+TASK-001 through TASK-004 are framework-independent discovery and contract decisions; they do not require application code. TASK-005 onward covers setup and implementation. None is started by this planning document; no application code is written in this stage. Dependencies are explicit, and tasks requiring inaccessible or unresolved source/contract decisions must remain blocked rather than proceed on assumptions.
+
+## Task list
+
+### TASK-001 — Defining the generated output contract
+
+- **Status:** Not started
+- **Goal:** Resolve what “API endpoint” means and define the serialized output envelope.
+- **Scope:** Decide whether each result is a match JSON record/response or a URL/path; if a URL, obtain its base and route contract. Define whether exported results are a collection, single object, or another approved container.
+- **Expected files/areas:** Approved contract in `specs/specification.md`; no application files yet.
+- **Dependencies:** None.
+- **Acceptance criteria:**
+  - [ ] The user-approved meaning of “endpoint” is recorded.
+  - [ ] If a URL is required, the route and identifier contract is explicit.
+  - [ ] The JSON export's top-level shape is explicit and consistent with the approved record structure.
+- **Tests and verification:** Review the contract against `docs/example.json`; confirm no route or output wrapper was inferred from the sample.
+- **Requirement traceability:** FR-005, FR-007, FR-009.
+
+### TASK-002 — Verifying official schedule access and structure
+
+- **Status:** Not started
+- **Goal:** Establish whether permitted browser/HTTP access can retrieve and inspect official Paris 2024 schedule data before application setup.
+- **Scope:** Request the specified official URL with a standard browser/HTTP client, inspect an actual response, and document its representation, football labels/categories, available fields, pagination/filtering, and date/time format. Revalidate access after the framework is selected and before implementing the integration. Do not evade access restrictions or use another data source.
+- **Expected files/areas:** Source investigation notes and, if permitted, a provenance-documented official response fixture.
+- **Dependencies:** None.
+- **Acceptance criteria:**
+  - [ ] Initial permitted browser/HTTP access returns official schedule content, or the task is marked Blocked with response/error evidence.
+  - [ ] The access method is revalidated in the selected application runtime before source integration begins.
+  - [ ] The actual structure and field coverage are documented; no parser design is based on guessed markup or an assumed hidden API.
+  - [ ] Any captured fixture is demonstrably from the official source and is not modified into fabricated Olympic match data.
+- **Tests and verification:** Repeat the standard browser/HTTP request; compare any captured fixture to the source response and record access limitations. Recheck the approved retrieval method in the selected runtime before integration.
+- **Requirement traceability:** FR-003, FR-004, FR-006, FR-011.
+
+### TASK-003 — Defining competition scope, identity, and ordering
+
+- **Status:** Not started
+- **Goal:** Establish reliable inclusion, deduplication, coverage, and sorting rules from observed official schedule fields.
+- **Scope:** Confirm included football competitions/phases; choose a match identity rule grounded in source fields; define timezone handling, primary sort, and a stable tie-breaker.
+- **Expected files/areas:** Business rules and acceptance criteria in `specs/specification.md`; domain rules during implementation.
+- **Dependencies:** TASK-002.
+- **Acceptance criteria:**
+  - [ ] Included official football categories are enumerated.
+  - [ ] Each event's identity and duplicate detection are defined without assuming an identifier absent from the source.
+  - [ ] Ordering and tie-breaking are deterministic and documented for schedule entries with equal or ambiguous times.
+  - [ ] Reconciliation can identify omissions and duplicates against an official schedule inventory.
+- **Tests and verification:** Review rules against the inspected schedule; later verify with classification, deduplication, coverage, and repeated-order tests.
+- **Requirement traceability:** FR-004, FR-006, NFR-001, NFR-002.
+
+### TASK-004 — Defining field mapping and incomplete-record behavior
+
+- **Status:** Not started
+- **Goal:** Approve how verified schedule facts map to the sample record and how unavailable facts are handled.
+- **Scope:** Map source fields to the nested `docs/example.json` structure; distinguish source facts from unsupported fields; decide whether missing fields are omitted, null, reported as incomplete, or block record generation/export. Do not add a secondary data source unless explicitly approved.
+- **Expected files/areas:** Data requirements/business rules in `specs/specification.md`; record mapper contract during implementation.
+- **Dependencies:** TASK-001, TASK-002.
+- **Acceptance criteria:**
+  - [ ] Every generated field has an approved source mapping or approved missing-value rule.
+  - [ ] No Olympic match value is copied from the LaLiga sample or otherwise fabricated.
+  - [ ] The output record's keys, nesting, and permitted optionality are explicitly defined.
+  - [ ] The policy for incomplete records and export is documented and testable.
+- **Tests and verification:** Field-by-field mapping review against the captured official data and the example schema; later add missing-field and schema tests.
+- **Requirement traceability:** FR-005, FR-008, FR-009, FR-011, NFR-004.
+
+### TASK-005 — Selecting the framework and creating the application scaffold
+
+- **Status:** Not started
+- **Goal:** Confirm the web application and framework direction, then establish a minimal buildable project.
+- **Scope:** Confirm or revise Angular with TypeScript; select supported compatible versions; create a minimal scaffold and standard development/test commands. Do not add feature behavior in this setup task.
+- **Expected files/areas:** Application manifest, lockfile, framework configuration, and minimal source/test scaffold (paths determined by the approved framework).
+- **Dependencies:** TASK-001, TASK-002.
+- **Acceptance criteria:**
+  - [ ] Application format and framework are explicitly approved.
+  - [ ] Dependency versions are pinned in the project's package metadata/lockfile.
+  - [ ] A clean dependency install and minimal build/test command succeed.
+  - [ ] No unneeded runtime or parser dependencies are introduced.
+- **Tests and verification:** Run the scaffold's documented clean install, build, and test commands; record exact commands and results.
+- **Requirement traceability:** FR-001, NFR-003.
+
+### TASK-006 — Retrieving, parsing, and classifying schedule entries
+
+- **Status:** Not started
+- **Goal:** Implement the verified official-source adapter and parse/classify all in-scope football schedule entries.
+- **Scope:** Add the permitted transport and parser confirmed by TASK-002; classify using verified schedule metadata; preserve source provenance; surface unsupported shapes and classification uncertainty.
+- **Expected files/areas:** `schedule-source`, `schedule-parser`, classification tests, and source adapter integration.
+- **Dependencies:** TASK-002, TASK-003, TASK-005.
+- **Acceptance criteria:**
+  - [ ] Retrieval uses only the approved official source and fails visibly on access or parse errors.
+  - [ ] Only approved football categories are included; ambiguous/unrecognized entries are not silently discarded.
+  - [ ] Parser behavior is based on inspected official data, not a guessed DOM/API format.
+  - [ ] Parsed entries retain enough provenance for review and reconciliation.
+- **Tests and verification:** Unit tests against provenance-backed official fixtures; tests for unsupported shape, non-football, ambiguous classification, and retrieval failure.
+- **Requirement traceability:** FR-003, FR-004, FR-006, FR-010.
+
+### TASK-007 — Mapping records and enforcing completeness and determinism
+
+- **Status:** Not started
+- **Goal:** Produce the approved record structure from source-derived facts and verify stable ordering and coverage.
+- **Scope:** Implement typed validation and record mapping, approved missing-value behavior, identity/deduplication, deterministic sorting, and reconciliation diagnostics.
+- **Expected files/areas:** `match-model`, mapper/validator/order logic, and domain tests.
+- **Dependencies:** TASK-003, TASK-004, TASK-006.
+- **Acceptance criteria:**
+  - [ ] Generated records exactly follow the approved example-derived schema and output contract.
+  - [ ] No record contains invented, silently substituted, or untraceable match facts.
+  - [ ] Identical input produces identical records and order.
+  - [ ] Coverage diagnostics identify duplicates and omissions against the official schedule inventory.
+  - [ ] Incomplete records follow the approved policy and cannot appear complete by mistake.
+- **Tests and verification:** Schema/mapping tests, missing-field tests, duplicate/coverage tests, and deterministic-output tests.
+- **Requirement traceability:** FR-005, FR-006, NFR-001, NFR-002, NFR-004.
+
+### TASK-008 — Building the match review interface and states
+
+- **Status:** Not started
+- **Goal:** Provide the user-triggered workflow and clear, accessible result review.
+- **Scope:** Add load/generate controls, list and detail inspection of source facts and generated records, and distinct loading, empty, error, and incomplete states.
+- **Expected files/areas:** `review` feature/components, application state owner, and UI tests.
+- **Dependencies:** TASK-005, TASK-006, TASK-007.
+- **Acceptance criteria:**
+  - [ ] The user can trigger loading and generation.
+  - [ ] Each match and its generated output are easy to review, and source facts used for mapping are inspectable.
+  - [ ] Loading, valid empty, retrieval/parsing error, and incomplete/ambiguous states are distinguishable.
+  - [ ] The UI is keyboard operable and exposes state changes accessibly.
+- **Tests and verification:** Component/integration tests for the user flow and states; keyboard and accessibility checks.
+- **Requirement traceability:** FR-001, FR-002, FR-007, FR-008, FR-010, NFR-003.
+
+### TASK-009 — Exporting approved JSON
+
+- **Status:** Not started
+- **Goal:** Let users export the generated records in the approved machine-readable shape.
+- **Scope:** Serialize and download only results allowed by the approved completeness policy; use the approved top-level container and record schema.
+- **Expected files/areas:** `export` feature and serialization tests.
+- **Dependencies:** TASK-001, TASK-004, TASK-007.
+- **Acceptance criteria:**
+  - [ ] User-initiated export produces syntactically valid JSON in the approved output shape.
+  - [ ] Exported records retain the approved schema and deterministic order.
+  - [ ] Empty, failed, or incomplete results follow the approved export policy and are not represented as a successful complete export.
+- **Tests and verification:** Parse exported JSON and assert its container, keys, nesting, ordering, and missing-value behavior.
+- **Requirement traceability:** FR-009, NFR-001, NFR-003, NFR-004.
+
+### TASK-010 — Verifying the end-to-end workflow
+
+- **Status:** Not started
+- **Goal:** Verify the implemented flow against the approved acceptance criteria.
+- **Scope:** Exercise source retrieval through review and export, including failures, empty results, completeness, and accessibility; fix only implementation defects within approved scope.
+- **Expected files/areas:** Integration/end-to-end tests, test configuration, and verification records.
+- **Dependencies:** TASK-006, TASK-007, TASK-008, TASK-009.
+- **Acceptance criteria:**
+  - [ ] Acceptance criteria FR-001 through FR-011 and NFR-001 through NFR-004 have traceable verification evidence.
+  - [ ] Official schedule coverage is reconciled with no unexplained omissions or duplicates.
+  - [ ] Loading, empty, error, and incomplete cases behave according to approved rules.
+  - [ ] Build, tests, and accessibility checks pass, or limitations are documented accurately.
+- **Tests and verification:** Run the smallest targeted checks first, then the full configured build/test suite; retain exact commands and outcomes.
+- **Requirement traceability:** All approved functional and non-functional requirements.
+
+### TASK-011 — Documenting retrieval, ordering, assumptions, and limitations
+
+- **Status:** Not started
+- **Goal:** Provide QA-facing documentation for reproducibility and safe use.
+- **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, export, and known limitations.
+- **Expected files/areas:** Project documentation and approved workflow documents.
+- **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009.
+- **Acceptance criteria:**
+  - [ ] Retrieval/parsing and source provenance are documented accurately.
+  - [ ] Ordering, mapping, and missing/inconsistent-data behavior match the implementation.
+  - [ ] Assumptions, access limitations, and unsupported fields are explicit.
+  - [ ] `docs/project-description.md` and `docs/example.json` remain unchanged.
+- **Tests and verification:** Review documentation against source behavior, approved contracts, and exported output.
+- **Requirement traceability:** FR-011.
+
+## Milestones
+
+1. **Contract and feasibility gate:** TASK-001 and TASK-002 complete; if official data cannot be retrieved by a permitted method, stop and request direction.
+2. **Approved data rules:** TASK-003 and TASK-004 complete.
+3. **Application and core generation:** TASK-005 through TASK-007 complete.
+4. **Review and export:** TASK-008 and TASK-009 complete.
+5. **Verified handoff:** TASK-010 and TASK-011 complete.
+
+## Blockers and decisions
+
+- The official schedule returned HTTP 403 during discovery; successful access in the intended runtime is not established.
+- “API endpoint” semantics and exported top-level JSON shape remain unresolved.
+- Official schedule field coverage, match identity, competition categories, timezone conventions, and missing-value behavior remain unverified or undecided.
+- Angular with TypeScript is a proposal only; confirm before scaffolding.
+- The bonus API comparison is excluded unless separately approved and API details are supplied.
