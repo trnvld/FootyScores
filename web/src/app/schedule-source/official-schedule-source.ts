@@ -398,6 +398,11 @@ export class OfficialScheduleSource {
       };
     });
 
-    return { gridFootballRows, matches, excluded };
+    return {
+      gridFootballRows,
+      eligibleEventUnitCodes: startList.matches.map(({ eventUnitCode }) => eventUnitCode),
+      matches,
+      excluded,
+    };
   }
 }

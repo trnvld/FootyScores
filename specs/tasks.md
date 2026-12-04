@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Last updated:** 2026-12-04
 
-TASK-001 through TASK-004 are framework-independent discovery and contract decisions; they do not require application code. TASK-005 onward covers setup and implementation. None is started by this planning document; no application code is written in this stage. Dependencies are explicit, and tasks requiring inaccessible or unresolved source/contract decisions must remain blocked rather than proceed on assumptions.
+TASK-001 through TASK-004 are framework-independent discovery and contract decisions; they do not require application code. TASK-005 onward covers setup and implementation. Task status and completion evidence are maintained below. Dependencies are explicit, and tasks requiring inaccessible or unresolved source/contract decisions must remain blocked rather than proceed on assumptions.
 
 ## Task list
 
@@ -99,18 +99,18 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-007 — Mapping records and enforcing completeness and determinism
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Produce the approved record structure from source-derived facts and verify stable ordering and coverage.
 - **Scope:** Implement typed validation and record mapping, approved missing-value behavior, identity/deduplication, deterministic sorting, and reconciliation diagnostics.
 - **Expected files/areas:** `match-model`, mapper/validator/order logic, and domain tests.
 - **Dependencies:** TASK-003, TASK-004, TASK-006.
 - **Acceptance criteria:**
-  - [ ] Generated records exactly follow the approved example-derived schema and output contract.
-  - [ ] No record contains invented, silently substituted, or untraceable match facts.
-  - [ ] Identical input produces identical records and order.
-  - [ ] Coverage diagnostics identify duplicates and omissions against the official schedule inventory.
-  - [ ] Incomplete records follow the approved policy and cannot appear complete by mistake.
-- **Tests and verification:** Schema/mapping tests, missing-field tests, duplicate/coverage tests, and deterministic-output tests.
+  - [x] Generated records exactly follow the approved example-derived schema and output contract.
+  - [x] No record contains invented, silently substituted, or untraceable match facts.
+  - [x] Identical input produces identical records and order.
+  - [x] Coverage diagnostics identify duplicates and omissions against the official schedule inventory.
+  - [x] Incomplete records follow the approved policy and cannot appear complete by mistake.
+- **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (3 files, 14 tests); `npm run build --prefix .\web` passed; `npx prettier --check .\web\src\app\match-model\match-record.models.ts .\web\src\app\match-model\match-record.mapper.ts .\web\src\app\match-model\match-record.mapper.spec.ts` passed; `git diff --check` passed. Tests map the provenance-backed Argentina–Morocco official fixture to the exact `docs/example.json` shape, exercise missing formation/starter/goal-action data, and verify ordering and reconciliation using the official 58-code start-list inventory. Only one fully detailed result fixture is available, so these checks do not claim that all 58 result payloads produce complete records; full-source end-to-end coverage remains part of TASK-010.
 - **Requirement traceability:** FR-005, FR-006, NFR-001, NFR-002, NFR-004.
 
 ### TASK-008 — Building the match review interface and states

@@ -78,6 +78,7 @@ export interface OfficialMatchCandidate {
 
 export interface OfficialScheduleInventory {
   gridFootballRows: readonly OfficialGridEntry[];
+  eligibleEventUnitCodes: readonly string[];
   matches: readonly OfficialMatchCandidate[];
   excluded: readonly OfficialExcludedUnit[];
 }
