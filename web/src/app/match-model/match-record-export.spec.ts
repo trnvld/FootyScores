@@ -9,6 +9,7 @@ import type { OfficialMatchCandidate } from '../schedule-source/official-source.
 import fixture from '../schedule-source/fixtures/paris-2024-verified.json';
 import {
   parseOfficialDaySchedule,
+  parseOfficialFormations,
   parseOfficialGrid,
   parseOfficialStartList,
 } from '../schedule-source/official-source.parsers';
@@ -22,12 +23,9 @@ if (!sourceMatch) {
   throw new Error(`Fixture start-list entry is missing: ${dayUnit.eventUnitCode}`);
 }
 
-function formationValue(label: string): string {
-  const match = /^Formation\s+(.+)$/.exec(label);
-  if (!match) {
-    throw new Error(`Fixture formation label is invalid: ${label}`);
-  }
-  return match[1];
+const formationResult = parseOfficialFormations(fixture.result, sourceMatch.teams);
+if (formationResult.kind !== 'success') {
+  throw new Error(`Fixture result formations are unavailable: ${formationResult.message}`);
 }
 
 const candidate: OfficialMatchCandidate = {
@@ -39,10 +37,7 @@ const candidate: OfficialMatchCandidate = {
   venue: { name: dayUnit.venue, city: dayUnit.location },
   teams: sourceMatch.teams,
   result: fixture.result,
-  formations: [
-    formationValue(fixture.startListPage.formations[0]),
-    formationValue(fixture.startListPage.formations[1]),
-  ],
+  formations: formationResult.formations,
   provenance: {
     grid: fixture.source.gridUrl,
     startList: fixture.source.startListUrl,

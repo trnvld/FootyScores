@@ -145,17 +145,27 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-010 — Verifying the end-to-end workflow
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Verify the implemented flow against the approved acceptance criteria.
 - **Scope:** Exercise source retrieval through review and export, including failures, empty results, completeness, and accessibility; fix only implementation defects within approved scope.
 - **Expected files/areas:** Integration/end-to-end tests, test configuration, and verification records.
 - **Dependencies:** TASK-006, TASK-007, TASK-008, TASK-009.
 - **Acceptance criteria:**
-  - [ ] Acceptance criteria FR-001 through FR-011 and NFR-001 through NFR-004 have traceable verification evidence.
-  - [ ] Official schedule coverage is reconciled with no unexplained omissions or duplicates.
-  - [ ] Loading, empty, error, and incomplete cases behave according to approved rules.
-  - [ ] Build, tests, and accessibility checks pass, or limitations are documented accurately.
-- **Tests and verification:** Run the smallest targeted checks first, then the full configured build/test suite; retain exact commands and outcomes.
+  - [x] Acceptance criteria FR-001 through FR-011 and NFR-001 through NFR-004 have traceable verification evidence in the matrix below.
+  - [x] Official schedule coverage reconciles to 58 finished event units across 13 day schedules, with no unexplained omissions or duplicates (live Angular-runtime evidence recorded under TASK-006).
+  - [x] Loading, empty, error, incomplete, and export behavior are exercised by UI and fixture-to-export integration tests.
+  - [x] Build and tests pass; existing semantic accessibility checks are documented, along with the limitation that no dedicated screen-reader or automated axe audit is configured.
+- **Requirement verification evidence:**
+
+  | Requirements | Evidence |
+  |---|---|
+  | FR-001, FR-002, FR-007, FR-008, FR-010, NFR-003 | `web/src/app/app.spec.ts`; `web/src/app/footyscores-flow.integration.spec.ts` |
+  | FR-003, FR-004 | `web/src/app/schedule-source/official-source.parsers.spec.ts`; live Angular-runtime source retrieval evidence under TASK-006 |
+  | FR-005, FR-006, NFR-001, NFR-002 | `web/src/app/match-model/match-record.mapper.spec.ts`; schedule reconciliation tests in `official-source.parsers.spec.ts` |
+  | FR-009 | `web/src/app/match-model/match-record-export.spec.ts`; fixture-to-export integration test |
+  | FR-011, NFR-004 | `specs/specification.md`, `specs/technical-plan.md`, and missing-source-data parser/UI tests |
+
+- **Tests and verification:** `npm test --prefix .\web -- --watch=false` passed (5 files, 23 tests); `npm run build --prefix .\web` passed; targeted `npx prettier --check` passed; `git diff --check` passed. The new fixture-to-export integration test parses official source data, generates and reviews the record in the UI, and verifies the downloaded top-level JSON array. The official fixture and user-supplied payload confirm both formation values for Argentina–Morocco. Formation coverage across all 58 result payloads has not been revalidated after switching to direct JSON parsing; missing or ambiguous values remain explicitly incomplete. A direct external fetch of the known result URL returned HTTP 403, so no live request workaround or browser-based run was attempted. Existing semantic UI tests cover native buttons and status/error announcements; no separate screen-reader or automated axe audit is configured.
 - **Requirement traceability:** All approved functional and non-functional requirements.
 
 ### TASK-011 — Documenting retrieval, ordering, assumptions, and limitations

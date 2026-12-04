@@ -90,7 +90,7 @@ No separate throughput, availability, supported-browser, or retention targets ar
 - For the neutral-site Olympic matches, map the official source's first ordered team item to `teams.home` (and its lineup) and the second to `teams.away` (and its lineup); this is a schema mapping, not a claim of home advantage.
 - Store scorer minutes as numeric elapsed minutes; for example, official stoppage notation `45' +2` maps to `47`.
 - Map scorer type to `penalty` when the official action identifies a penalty, and to generic `goal` for other goals; do not infer `open_play` or `header` from the inspected source.
-- Obtain each team's formation from the rendered official Start List view's DOM; formation is not available in the inspected match-result JSON.
+- Obtain each team's formation from its official match-result JSON item at `results.items[].eventUnitEntries`, using the `eue_code: "FORMATION"` entry and matching by `teamCode`. If a value is missing or ambiguous, mark the match incomplete; do not open a detail page or infer a value.
 - Map `competition.name` to the official page title (`Paris 2024 Olympics`), `competition.season` to `2024`, and `competition.round` to the official phase/round label for that match.
 - Map the official `FINISHED` status to `FT` in the generated record, matching the sample's status convention.
 - Map `venue.name` and `venue.city` from the official match's venue name and location label, preserving the source values.
@@ -132,11 +132,11 @@ The 58 grid rows contain only 37 distinct row objects; 21 are repeated copies. T
 - The football page requests `/srm/data/oly/schedule/day/ENG/<date>.json`. Its `units` entries include a unique `id`, discipline/gender/event/phase metadata, start/end timestamps, status, venue/location, competitors, and an `extraData.detailUrl` for the official match page.
 - `SCH_StartList~comp=OG2024~disc=FBL~lang=ENG.json` contains 60 unique event-unit codes: 33 Men and 27 Women. Fifty-eight have status `FINISHED` and two `VICTMEDAL` entries have status `RESCHEDULED` and no teams. The 58 finished entries split into 32 Men and 26 Women; the two empty entries are medal placeholders, not identified fixtures.
 - The 58 grid rows reconcile exactly with the 58 finished start-list entries when grouped by start timestamp and Men/Women category: both sources have 37 groups and no count differences. Thus repeated grid rows represent multiple distinct event units sharing a start slot; use each detailed event-unit `code` as the per-match identity rather than deduplicating on timestamp.
-- An official match-detail page naturally requests `RES_ByRSC_H2H~comp=OG2024~disc=FBL~rscResult=<event-unit-code>~lang=ENG.json`. The observed `results` object includes status, event unit/phase, schedule (start time, venue, location), periods, play-by-play, and two team items. Team items contain the team and result, coaches, and athletes; athlete records include names, shirt numbers, position entries, and a `STARTER` flag.
-- In the inspected match, `periods` exposed half-time and total scores, while play-by-play goal actions exposed `pbpa_Result`, `pbpa_When`, team/player references, and scorer/assist roles. The official Start List view rendered starting XI, substitutes, head coach, positions, and formation. Formation was not a key in the inspected `RES_ByRSC_H2H` JSON; clicking the Start List tab made no additional JSON request, so retrieving formation may require parsing the rendered official page rather than the JSON payload.
+- An official match-detail page naturally requests `RES_ByRSC_H2H~comp=OG2024~disc=FBL~rscResult=<event-unit-code>~lang=ENG.json`. The observed `results` object includes status, event unit/phase, schedule (start time, venue, location), periods, play-by-play, and two team items. Team items contain the team and result, coaches, athletes, and `eventUnitEntries`; athlete records include names, shirt numbers, position entries, and a `STARTER` flag.
+- In the inspected match, `periods` exposed half-time and total scores, while play-by-play goal actions exposed `pbpa_Result`, `pbpa_When`, team/player references, and scorer/assist roles. The official result JSON includes each team's formation as an `eventUnitEntries` entry with `eue_code: "FORMATION"` and the value in `eue_value`. The supplied result payload and saved Argentina–Morocco fixture confirm `4-4-2` and `4-2-3-1`; coverage across all 58 result payloads is not yet verified.
 - The competition configuration includes code `OG2024`, `Europe/Paris`, and path `paris-2024`, but not explicit `competition.name` or `season` properties. The page title identifies Paris 2024 Olympics.
 
-The successful schedule-data response included `Access-Control-Allow-Origin: *`, but it was requested within the official page's browser context. Access from the eventual application runtime remains to be verified. The rendered match time changed with the browser's configured timezone while the raw schedule timestamp remained fixed; generated `kickoff` should use the source ISO timestamp, not localized display text.
+The Angular application runtime was later verified to retrieve the main grid, start list, a day schedule, and a result JSON without custom headers or cookies. A direct external fetch of a known result URL returned HTTP 403; no access-control workaround is used. The rendered match time changed with the browser's configured timezone while the raw schedule timestamp remained fixed; generated `kickoff` should use the source ISO timestamp, not localized display text.
 
 The official source identifies 58 finished fixtures and the inventory reconciles with the grid by start-slot/category counts, but only one match-detail response has been inspected in depth; all-fixture field consistency still requires validation. The approved scope includes both men's and women's fixtures and excludes the two empty medal placeholders. Mapping decisions for team order, stoppage-time minutes, scorer types, formations, competition labels, and missing values are documented below. Do not infer or fabricate unavailable values.
 
@@ -179,7 +179,7 @@ The competition, venue, score, scorers, and lineup values in the sample are LaLi
 | `scorers[].minute` | Store numeric elapsed minutes; e.g., `45' +2` becomes `47`. |
 | `scorers[].type` | Use `penalty` when identified as a penalty by the official action; use generic `goal` for other goals. Do not infer `open_play` or `header`. |
 | `lineups.<side>.team` | Use the corresponding ordered team name. |
-| `lineups.<side>.formation` | Extract the official formation from the rendered Start List view's DOM. |
+| `lineups.<side>.formation` | Read the matching team's official `FORMATION` event-unit entry from the result JSON. |
 | `lineups.<side>.coach` | Use the official coach value for that team. |
 | `lineups.<side>.startingXI[]` | Use official roster athletes marked `STARTER`. |
 | `lineups.<side>.bench[]` | Use the other athletes listed in the official match roster. |
@@ -194,29 +194,28 @@ Keep the event-unit code as internal identity and coverage data; do not add it o
 - Schedule entries are incomplete, malformed, or missing values needed by the sample structure.
 - Classification labels do not clearly identify football, or entries cannot be classified with confidence.
 - Repeated identical grid rows contrast with 60 unique detailed event-unit codes; the two empty medal placeholders are excluded from match output.
-- The official detail page supplies most required facts, but its formation is rendered in the UI rather than exposed as a field in the inspected result JSON; DOM extraction may fail if the page changes.
+- Some result JSON payloads may omit, duplicate, or change the `FORMATION` entry; affected matches must remain incomplete and reviewable.
 - Browser-local time rendering, stoppage-time notation, and the sample's home/away and scorer-type fields have approved mapping rules; tests must ensure they are applied without altering source facts.
 - JSON export is attempted when no results exist or after a failed/incomplete load.
-- The source and sample differ in field semantics: formation is DOM-rendered, stoppage time is textual while the sample minute is numeric, and source goal types are less specific than some sample examples. The approved mappings preserve only source-supported distinctions.
+- The source and sample differ in field semantics: stoppage time is textual while the sample minute is numeric, and source goal types are less specific than some sample examples. The approved mappings preserve only source-supported distinctions.
 
 ## 11. Application-format evaluation
 
 | Format | Fit to acceptance criteria | Constraints and risks |
 |---|---|---|
-| Web application | Strong fit: naturally provides a visible interface, user-triggered loading, a reviewable results list, inspectable match details, and JSON export. Broadly accessible without a browser-specific installation. | Headed Chromium can load the official schedule and detail pages; standard/headless clients returned 403 and retrieval from the separate application origin is unverified. Formation may require DOM extraction, and the observed JSON feed has some ambiguous/missing output semantics. |
+| Web application | Strong fit: naturally provides a visible interface, user-triggered loading, a reviewable results list, inspectable match details, and JSON export. Broadly accessible without a browser-specific installation. | The Angular runtime has retrieved official schedule and result JSON. Some standard/headless discovery requests returned 403; source access and formation-field coverage can change and must fail visibly rather than use a fallback. |
 | Chrome extension | Strong fit for a graphical interface, user-triggered workflows, and export; could be convenient if QA work is already browser-based. | Chrome-only distribution and permissions add scope; a content-script approach depends on the source page and extension permissions. No requirement currently needs browser integration. |
 | CLI | Can provide repeatable processing and excellent machine-readable export; a terminal can report progress and errors. | Least direct fit for the explicit visual-review and inspectable-match-data criteria. A terminal UI could meet some interface needs, but would need additional design to make comparison/review clear. |
 
-**Recommendation:** a web application is the best fit for the stated acceptance criteria because the primary workflow emphasizes a user interface, visual review, inspectable source data, and JSON export. The web format and Angular with TypeScript were approved for the scaffold in TASK-005. This remains conditional on validating a compliant retrieval path for the official schedule; if browser access is not feasible, evaluate a small server-side retrieval component before reconsidering the application format.
+**Recommendation:** a web application is the best fit for the stated acceptance criteria because the primary workflow emphasizes a user interface, visual review, inspectable source data, and JSON export. The web format and Angular with TypeScript were approved for the scaffold in TASK-005, and the Angular runtime has retrieved the required official JSON resources.
 
 ## 12. Open questions
 
-1. Which runtime/access method is acceptable if the selected application's own runtime cannot retrieve the official resources? No other source or access-control workaround is assumed.
-2. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
+1. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
 
 ## 13. Assumptions
 
 - No behavior is assumed for resolving the open questions above.
 - The supplied sample's content is illustrative, not Olympic match data.
-- The official schedule and one detailed match response are verified; field consistency across all fixtures and access from the selected application runtime remain unverified.
-- The web-application format and Angular with TypeScript are approved; official-source access from the application runtime remains to be validated.
+- Official schedule/result JSON access from the Angular runtime is verified. Formation extraction is confirmed for the supplied Argentina–Morocco result, but field consistency across all 58 result payloads remains unverified.
+- The web-application format and Angular with TypeScript are approved.

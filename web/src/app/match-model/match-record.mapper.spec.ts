@@ -7,6 +7,7 @@ import type {
 } from '../schedule-source/official-source.models';
 import {
   parseOfficialDaySchedule,
+  parseOfficialFormations,
   parseOfficialGrid,
   parseOfficialStartList,
 } from '../schedule-source/official-source.parsers';
@@ -27,12 +28,9 @@ if (!sourceMatch) {
   throw new Error(`Fixture start-list entry is missing: ${dayUnit.eventUnitCode}`);
 }
 
-function formationValue(label: string): string {
-  const match = /^Formation\s+(.+)$/.exec(label);
-  if (!match) {
-    throw new Error(`Fixture formation label is invalid: ${label}`);
-  }
-  return match[1];
+const formationResult = parseOfficialFormations(verifiedSource.result, sourceMatch.teams);
+if (formationResult.kind !== 'success') {
+  throw new Error(`Fixture result formations are unavailable: ${formationResult.message}`);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -93,10 +91,7 @@ const candidate: OfficialMatchCandidate = {
   },
   teams: sourceMatch.teams,
   result: verifiedSource.result,
-  formations: [
-    formationValue(verifiedSource.startListPage.formations[0]),
-    formationValue(verifiedSource.startListPage.formations[1]),
-  ],
+  formations: formationResult.formations,
   provenance: {
     grid: verifiedSource.source.gridUrl,
     startList: verifiedSource.source.startListUrl,
