@@ -96,17 +96,35 @@ The example's JSON object shape defines each generated endpoint, and the approve
 
 ### Source investigation
 
-The specified official schedule URL was requested during discovery. Both the page fetch and a standard HTTP header request returned **403 Forbidden**. No schedule content was available to inspect in this environment, so this specification does not claim to have confirmed the page's actual markup, embedded data, filters, pagination, event labels, or field coverage.
+The specified schedule page was opened in headed Playwright Chromium (`headless: false`) without custom headers or cookies. The page returned HTTP 200 and made its normal same-origin data requests, including `SCH_MainGridUnits~comp=OG2024~lang=ENG.json`, which returned HTTP 200, `application/json`, and 875,630 bytes. Standard HTTP clients and headless Chromium had returned 403 for the page/resource. The successful headed-browser observation establishes a workable discovery method, but does not yet prove retrieval from the eventual application's runtime.
 
-This prevents verification of:
+The page's initial load also requested these official resources:
 
-- Whether the schedule is delivered as static HTML, client-rendered content, or a separately exposed data feed.
-- How football and men's/women's competition entries are labeled and distinguished.
-- Whether all match records and results can be retrieved in one response or require filtering/pagination.
-- The schedule's exact date/time format and timezone conventions.
-- Which example fields are present in the official schedule.
+- `/OG2024/locales/eng/labels.json`
+- `/OG2024/data/GLO_Languages.json`
+- `/OG2024/assets/configuration/competitions.json`
+- `/OG2024/assets/routes/eng/routes.json`
+- `/OG2024/assets/urls_OG2024/SRM_URL_EN.json`
+- `/OG2024/data/CIS_H1~comp=OG2024.json`
+- `/OG2024/data/GLO_Disciplines~comp=OG2024~lang=ENG.json`
+- `/OG2024/data/GLO_SportCodes~comp=OG2024~lang=ENG.json`
+- `/OG2024/data/MIS_NOCS~comp=OG2024~lang=ENG.json`
+- `/OG2024/data/MIS_ParticipantNames~comp=OG2024~lang=ENG.json`
+- `/OG2024/data/SCH_MainGridUnits~comp=OG2024~lang=ENG.json`
 
-The observed 403 is an immediate retrieval risk, not evidence that the official source is permanently inaccessible to the eventual application. A deployment-time retrieval method must be tested against the actual source without silently substituting non-official data.
+The `GLO_Disciplines` metadata maps `FBL` to `Football`. The schedule resource has root key `competition_schedule`, an array of 3,894 rows. A football row has `discipline.code`, `medalEventCount`, `liveEventCount`, `dateTime`, and `event`; `event` has `description`, `longDescription`, `order`, and `code`. Filtering on the verified discipline code `FBL` yields 58 rows: 32 described as `Men` and 26 as `Women`. Their event codes are `FBLMTEAM11------------` and `FBLWTEAM11------------`. The timestamps are ISO 8601 strings with `+02:00` offsets, spanning `2024-07-24T15:00:00+02:00` through `2024-08-10T17:00:00+02:00`.
+
+The 58 grid rows contain only 37 distinct row objects; 21 are repeated copies. They have no match identifier or team/result details, so this grid alone cannot establish unique fixtures. After the user authorized inspection of football-specific links and their requests on the same official site, the football schedule page and a match-detail page were opened. The page's natural requests exposed richer schedule/result data:
+
+- The football page requests `/srm/data/oly/schedule/day/ENG/<date>.json`. Its `units` entries include a unique `id`, discipline/gender/event/phase metadata, start/end timestamps, status, venue/location, competitors, and an `extraData.detailUrl` for the official match page.
+- `SCH_StartList~comp=OG2024~disc=FBL~lang=ENG.json` contains 60 unique event-unit codes: 33 Men and 27 Women. Fifty-eight have status `FINISHED` and two `VICTMEDAL` entries have status `RESCHEDULED` and no teams. The 58 finished entries split into 32 Men and 26 Women; the two empty entries are medal placeholders, not identified fixtures.
+- An official match-detail page naturally requests `RES_ByRSC_H2H~comp=OG2024~disc=FBL~rscResult=<event-unit-code>~lang=ENG.json`. The observed `results` object includes status, event unit/phase, schedule (start time, venue, location), periods, play-by-play, and two team items. Team items contain the team and result, coaches, and athletes; athlete records include names, shirt numbers, position entries, and a `STARTER` flag.
+- In the inspected match, `periods` exposed half-time and total scores, while play-by-play goal actions exposed `pbpa_Result`, `pbpa_When`, team/player references, and scorer/assist roles. The official Start List view rendered starting XI, substitutes, head coach, positions, and formation. Formation was not a key in the inspected `RES_ByRSC_H2H` JSON; clicking the Start List tab made no additional JSON request, so retrieving formation may require parsing the rendered official page rather than the JSON payload.
+- The competition configuration includes code `OG2024`, `Europe/Paris`, and path `paris-2024`, but not explicit `competition.name` or `season` properties. The page title identifies Paris 2024 Olympics.
+
+The successful schedule-data response included `Access-Control-Allow-Origin: *`, but it was requested within the official page's browser context. Access from the eventual application runtime remains to be verified. The rendered match time changed with the browser's configured timezone while the raw schedule timestamp remained fixed; generated `kickoff` should use the source ISO timestamp, not localized display text.
+
+The official source now appears to contain match-level facts for the 58 finished fixtures, but a single match-detail response has been inspected in depth; all-fixture completeness and field consistency still require validation. Remaining mapping decisions include whether the source's team order maps to the sample's `home`/`away`, whether to exclude the two empty medal placeholders, how to encode stoppage-time scorer minutes in the sample's numeric field, and what `scorers[].type` value to use when the source distinguishes penalties from other goals but not the sample's `open_play`/`header` categories. The required formation is visible in the official page but is not present as a field in the inspected result JSON. Do not infer or fabricate unavailable values.
 
 ### Record structure derived from `docs/example.json`
 
@@ -132,20 +150,21 @@ The competition, venue, score, scorers, and lineup values in the sample are LaLi
 
 ## 10. Edge cases and failure states
 
-- Official source returns an access error or is unavailable (403 was observed during discovery).
+- Official source access differs by runtime: standard clients and headless Chromium returned 403, while the headed browser pages and their natural data requests returned 200.
 - Source page structure or embedded representation changes.
 - Schedule entries are incomplete, malformed, or missing values needed by the sample structure.
 - Classification labels do not clearly identify football, or entries cannot be classified with confidence.
-- Same-time or otherwise ambiguous events challenge deterministic ordering or deduplication.
-- The schedule contains multiple football competitions/categories; the intended all-match scope must be reconciled against the official schedule.
+- Repeated identical grid rows contrast with 60 unique detailed event-unit codes, including two empty medal placeholders that require an explicit inclusion rule.
+- The official detail page supplies most required facts, but its formation is rendered in the UI rather than exposed as a field in the inspected result JSON.
+- Browser-local time rendering, stoppage-time notation, and the sample's home/away and scorer-type fields require explicit mapping rules.
 - JSON export is attempted when no results exist or after a failed/incomplete load.
-- Schedule values and `example.json` fields do not align, especially for scores, half-time scores, scorers, venue, and lineups.
+- The source and sample differ in field semantics: displayed formation is DOM-rendered, score/team ordering needs confirmation, stoppage time is textual while the sample minute is numeric, and scorer types are less specific than the sample examples.
 
 ## 11. Application-format evaluation
 
 | Format | Fit to acceptance criteria | Constraints and risks |
 |---|---|---|
-| Web application | Strong fit: naturally provides a visible interface, user-triggered loading, a reviewable results list, inspectable match details, and JSON export. Broadly accessible without a browser-specific installation. | Direct browser retrieval may be blocked by cross-origin policy or the source's access controls; the observed 403 means retrieval architecture cannot yet be validated. |
+| Web application | Strong fit: naturally provides a visible interface, user-triggered loading, a reviewable results list, inspectable match details, and JSON export. Broadly accessible without a browser-specific installation. | Headed Chromium can load the official schedule and detail pages; standard/headless clients returned 403 and retrieval from the separate application origin is unverified. Formation may require DOM extraction, and the observed JSON feed has some ambiguous/missing output semantics. |
 | Chrome extension | Strong fit for a graphical interface, user-triggered workflows, and export; could be convenient if QA work is already browser-based. | Chrome-only distribution and permissions add scope; a content-script approach depends on the source page and extension permissions. No requirement currently needs browser integration. |
 | CLI | Can provide repeatable processing and excellent machine-readable export; a terminal can report progress and errors. | Least direct fit for the explicit visual-review and inspectable-match-data criteria. A terminal UI could meet some interface needs, but would need additional design to make comparison/review clear. |
 
@@ -153,16 +172,20 @@ The competition, venue, score, scorers, and lineup values in the sample are LaLi
 
 ## 12. Open questions
 
-1. How should the tool represent sample fields that the official schedule does not provide: omit them, use `null`, flag the record as incomplete, or block export? The assignment does not define this.
-2. What constitutes a unique match for deduplication and reconciliation? The example has no match ID, and no composite-key rule is supplied.
-3. Should “every football match” include both men's and women's competitions and every competition phase shown in the official schedule? The broad assignment wording suggests full coverage, but exact schedule categories could not be inspected.
-4. If the official site continues to return 403 to the chosen runtime, is a different access method on the same official source acceptable? No alternative source is assumed.
-5. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
-6. Which timezone interpretation and tie-breaker should define the default ordering when schedule entries have equivalent or ambiguous kickoff values?
+1. Should the two `VICTMEDAL` schedule entries with `RESCHEDULED` status and no teams be excluded from match output, leaving the 58 finished fixtures?
+2. Does “all football matches” include both men's and women's tournaments? The official source contains 32 finished men's and 26 finished women's fixtures.
+3. Should source team order (the two ordered team items) map to `teams.home`/`teams.away`, even though Olympic football fixtures are neutral-site matches?
+4. How should stoppage-time values such as `45' +2` map to the sample's numeric `scorers[].minute` field: numeric elapsed minute (47), base minute (45), or a revised string contract?
+5. What `scorers[].type` values should be used? The source distinguishes penalty actions from other goals but does not expose the sample's `open_play`/`header` categories in the inspected response.
+6. Should official rendered formation text be extracted from the detail-page DOM, or may formation be omitted/marked incomplete if it is unavailable in the JSON resource?
+7. What exact `competition.name`, `season`, and `round` values should be emitted from the official competition code, page title, phase, and match number?
+8. Which runtime/access method is acceptable if the selected application's own runtime cannot retrieve the official resources? No other source or access-control workaround is assumed.
+9. Is the bonus API comparison in scope? If so, what API base URL, authentication, comparison contract, and expected mismatch behavior apply?
+10. Which timezone interpretation and stable tie-breaker should define deterministic ordering? Raw schedule values include an explicit offset; the official page's displayed time varies with browser timezone.
 
 ## 13. Assumptions
 
 - No behavior is assumed for resolving the open questions above.
 - The supplied sample's content is illustrative, not Olympic match data.
-- Official schedule content and field availability remain unverified because the required URL returned 403 during discovery.
+- The official schedule and one detailed match response are verified; field consistency across all fixtures and access from the selected application runtime remain unverified.
 - The proposed web-application format remains subject to user approval and technical validation.

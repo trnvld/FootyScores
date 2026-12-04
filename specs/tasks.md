@@ -22,17 +22,16 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-002 — Verifying official schedule access and structure
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Establish whether permitted browser/HTTP access can retrieve and inspect official Paris 2024 schedule data before application setup.
-- **Scope:** Request the specified official URL with a standard browser/HTTP client, inspect an actual response, and document its representation, football labels/categories, available fields, pagination/filtering, and date/time format. Revalidate access after the framework is selected and before implementing the integration. Do not evade access restrictions or use another data source.
-- **Expected files/areas:** Source investigation notes and, if permitted, a provenance-documented official response fixture.
+- **Scope:** Inspect the specified schedule page, user-authorized same-site football schedule/detail pages, and their natural data requests. Document schedule/result structures, football labels/categories, field coverage, unique event-unit codes, placeholders, and date/time behavior. Do not use another data source.
+- **Expected files/areas:** Source investigation in `specs/specification.md` and `specs/technical-plan.md`; no application code or saved fixture.
 - **Dependencies:** None.
 - **Acceptance criteria:**
-  - [ ] Initial permitted browser/HTTP access returns official schedule content, or the task is marked Blocked with response/error evidence.
-  - [ ] The access method is revalidated in the selected application runtime before source integration begins.
-  - [ ] The actual structure and field coverage are documented; no parser design is based on guessed markup or an assumed hidden API.
-  - [ ] Any captured fixture is demonstrably from the official source and is not modified into fabricated Olympic match data.
-- **Tests and verification:** Repeat the standard browser/HTTP request; compare any captured fixture to the source response and record access limitations. Recheck the approved retrieval method in the selected runtime before integration.
+  - [x] Headed Playwright Chromium loaded the specified schedule page and user-authorized same-site football/detail pages with their natural data requests; no custom headers or cookies were used. Standard clients/headless Chromium returning 403 are recorded as an access limitation.
+  - [x] The grid feed, football-day units, start-list, and one result-detail payload are documented with actual field coverage and no guessed endpoint structure.
+  - [x] The 58 finished event units, two empty rescheduled placeholders, repeated grid rows, rendered formation, and remaining output mapping questions are documented. No other source or application code was used; no standalone fixture was saved.
+- **Tests and verification:** In headed Playwright Chromium 159 (`headless: false`), the specified page and observed schedule/detail requests returned HTTP 200. The main-grid response contains 3,894 rows and 58 FBL rows (32 Men, 26 Women); 21 are repeated copies. The detailed start list contains 60 unique event-unit codes: 58 `FINISHED` entries (32 Men, 26 Women) and two `VICTMEDAL` placeholders with `RESCHEDULED` status and no teams. The inspected match response exposes schedule, score periods, play-by-play, teams, coaches, and athletes; its official Start List view renders formations, absent from the inspected result JSON. This was source discovery, not an application test. Runtime access must be revalidated in TASK-006 after framework selection.
 - **Requirement traceability:** FR-003, FR-004, FR-006, FR-011.
 
 ### TASK-003 — Defining competition scope, identity, and ordering
@@ -44,7 +43,8 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 - **Dependencies:** TASK-002.
 - **Acceptance criteria:**
   - [ ] Included official football categories are enumerated.
-  - [ ] Each event's identity and duplicate detection are defined without assuming an identifier absent from the source.
+  - [ ] The unique official event-unit code is selected as the internal match identity, and repeated grid rows are reconciled against that inventory.
+  - [ ] The two rescheduled medal placeholders are either explicitly excluded from matches or handled according to an approved rule.
   - [ ] Ordering and tie-breaking are deterministic and documented for schedule entries with equal or ambiguous times.
   - [ ] Reconciliation can identify omissions and duplicates against an official schedule inventory.
 - **Tests and verification:** Review rules against the inspected schedule; later verify with classification, deduplication, coverage, and repeated-order tests.
@@ -84,13 +84,14 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 - **Status:** Not started
 - **Goal:** Implement the verified official-source adapter and parse/classify all in-scope football schedule entries.
-- **Scope:** Add the permitted transport and parser confirmed by TASK-002; classify using verified schedule metadata; preserve source provenance; surface unsupported shapes and classification uncertainty.
+- **Scope:** Add the permitted transport and parser for the official schedule/day, start-list, and match-result resources; classify using verified metadata; preserve event-unit provenance; and, only if approved, extract formation from the rendered official Start List view.
 - **Expected files/areas:** `schedule-source`, `schedule-parser`, classification tests, and source adapter integration.
 - **Dependencies:** TASK-002, TASK-003, TASK-005.
 - **Acceptance criteria:**
   - [ ] Retrieval uses only the approved official source and fails visibly on access or parse errors.
+  - [ ] Retrieval succeeds from the selected application runtime without bypassing access controls; otherwise integration remains blocked pending user direction.
   - [ ] Only approved football categories are included; ambiguous/unrecognized entries are not silently discarded.
-  - [ ] Parser behavior is based on inspected official data, not a guessed DOM/API format.
+  - [ ] Parser behavior uses the observed schedule, start-list, result JSON, and (if approved) rendered formation representation, not a guessed DOM/API format.
   - [ ] Parsed entries retain enough provenance for review and reconciliation.
 - **Tests and verification:** Unit tests against provenance-backed official fixtures; tests for unsupported shape, non-football, ambiguous classification, and retrieval failure.
 - **Requirement traceability:** FR-003, FR-004, FR-006, FR-010.
@@ -172,7 +173,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ## Milestones
 
-1. **Contract and feasibility gate:** TASK-001 and TASK-002 complete; if official data cannot be retrieved by a permitted method, stop and request direction.
+1. **Contract and source-discovery gate:** TASK-001 and TASK-002 complete; confirm access in the selected runtime and resolve category, placeholder, and field-mapping rules before integration.
 2. **Approved data rules:** TASK-003 and TASK-004 complete.
 3. **Application and core generation:** TASK-005 through TASK-007 complete.
 4. **Review and export:** TASK-008 and TASK-009 complete.
@@ -180,8 +181,8 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ## Blockers and decisions
 
-- The official schedule returned HTTP 403 during discovery; successful access in the intended runtime is not established.
-- Match identity and deduplication rules remain unresolved because `example.json` contains no match identifier.
-- Official schedule field coverage, match identity, competition categories, timezone conventions, and missing-value behavior remain unverified or undecided.
+- The specified page and observed official football/detail resources load in headed Playwright, but standard clients/headless Chromium returned 403. Access from the selected application runtime is not yet verified.
+- The detailed start list contains 58 finished fixtures and two rescheduled medal placeholders without teams. The grid feed repeats 21 rows, so reconciliation must use the unique event-unit codes from the detailed official data.
+- The inspected result JSON covers scores, scorers/assists, teams, coaches, and athletes; formation is rendered by the official Start List view but was not a field in the result JSON. Home/away mapping, placeholder handling, scorer minute/type conversions, DOM extraction of formation, competition/round labels, and missing-field behavior remain undecided.
 - Angular with TypeScript is a proposal only; confirm before scaffolding.
 - The bonus API comparison is excluded unless separately approved and API details are supplied.

@@ -5,16 +5,16 @@
 
 ## 1. Proposed solution
 
-Build a web application for QA engineers to load official schedule data, review football match records, and export JSON. Keep the upstream retrieval adapter replaceable until the official schedule's actual response and allowed access method can be inspected. Do not generate Olympic match facts from `docs/example.json`; it is a LaLiga schema example only.
+Build a web application for QA engineers to load official schedule data, review football match records, and export JSON. Keep the upstream retrieval adapter replaceable until the observed access method works in the selected application runtime. Do not generate Olympic match facts from `docs/example.json`; it is a LaLiga schema example only.
 
-The schedule URL returned HTTP 403 during discovery and remains a retrieval gate. The user has confirmed that each “endpoint” is one match JSON object shaped like `docs/example.json`, and multi-match export is a top-level JSON array; no API URL/path is required by this contract.
+Headed Playwright Chromium loaded the specified schedule page, the linked official football schedule, and a match-detail page with their natural data requests; standard clients and headless Chromium returned 403. The grid feed alone is insufficient, but the official detail page provides most required match facts. Formation is rendered in its Start List view and was not a field in the inspected result JSON. The user has confirmed that each “endpoint” is one match JSON object shaped like `docs/example.json`, and multi-match export is a top-level JSON array; no API URL/path is required by this contract.
 
 ## 2. Architecture
 
 Proposed browser application with separated responsibilities:
 
-1. **Schedule source adapter** — requests data only from the specified official Olympic source using an access method validated as permitted and reachable.
-2. **Parser and classifier** — converts the observed source representation into source-derived match candidates and identifies football entries using verified source fields.
+1. **Schedule source adapter** — requests the official schedule and its same-site, page-generated football/result resources using an access method validated as permitted and reachable.
+2. **Parser and classifier** — combines the observed schedule, event-unit, and match-result representations; identifies football entries using verified source fields and retains the source event-unit code as internal identity.
 3. **Validator and mapper** — validates required facts, maps only supported values into the sample's record shape, and reports unresolved/missing values according to an approved policy.
 4. **Ordering and coverage checks** — applies a documented stable order and supports reconciliation of processed matches against the official football schedule.
 5. **Review UI and JSON exporter** — presents the source facts and generated record, with explicit state feedback, and downloads the approved JSON export shape.
@@ -66,17 +66,23 @@ Keep three conceptual forms separate:
 
 No persistent storage is proposed. Keep fetched and derived data in application memory for the active session; export is user-initiated. This avoids adding a backend/database before the workflow requires one.
 
-The sample has no unique match identifier and no null/omission convention. Do not finalize deduplication keys, partial-record behavior, or export when required source fields are absent until the user resolves the corresponding specification questions.
+The output sample has no match identifier or null/omission convention. The official detail resources expose unique event-unit codes, but the 60-entry start list includes two rescheduled medal placeholders without teams. Do not finalize placeholder inclusion, output side mapping, scorer-minute/type conversions, or incomplete-record behavior until the user resolves the specification questions.
 
 ## 7. API and integration contracts
 
 ### Upstream
 
 - Required source: `https://stacy.olympics.com/en/paris-2024/competition-schedule`.
-- Discovery request result: HTTP 403 Forbidden.
-- No request format, embedded API, DOM structure, pagination, or terms/access behavior has been verified. Do not implement a guessed scraper or attempt to evade access controls.
-- First establish whether permitted browser/HTTP access can retrieve official schedule content; after the framework is selected, revalidate the method in the actual application runtime before implementing integration. If the source remains inaccessible, stop and request a decision; do not silently substitute another data source.
-- A server-side retrieval adapter is a fallback architecture only if the source is accessible through that permitted route. It does not by itself resolve the observed 403.
+- Headed Playwright Chromium (`headless: false`, no custom headers or cookies) loaded the schedule page with HTTP 200. Its normal initial page load requested `https://stacy.olympics.com/OG2024/data/SCH_MainGridUnits~comp=OG2024~lang=ENG.json`; this returned HTTP 200, `application/json`, and 875,630 bytes. Standard HTTP clients and headless Chromium had returned 403 for the page/resource.
+- The grid response shape is `{ "competition_schedule": [...] }` with 3,894 rows. A row is composed of `discipline.code`, `medalEventCount`, `liveEventCount`, `dateTime`, and `event` (`description`, `longDescription`, `order`, `code`). The page's `GLO_Disciplines` resource maps `FBL` to `Football`. The feed contains 58 FBL rows (32 Men, 26 Women), spanning July 24 through August 10, 2024, with ISO timestamps carrying `+02:00`.
+- The 58 FBL grid rows contain only 37 distinct row objects; 21 are repeated copies. The separate football schedule page naturally requests `/srm/data/oly/schedule/day/ENG/<date>.json`, whose `units` include match `id`, event/phase, timestamp, status, venue/location, competitors, and official `extraData.detailUrl` values.
+- `SCH_StartList~comp=OG2024~disc=FBL~lang=ENG.json` contains 60 unique event-unit codes: 58 `FINISHED` entries (32 Men, 26 Women) and two `VICTMEDAL` placeholders with `RESCHEDULED` status and no teams.
+- An official match-detail route referenced by the schedule data naturally requests `RES_ByRSC_H2H~comp=OG2024~disc=FBL~rscResult=<event-unit-code>~lang=ENG.json`. The inspected payload includes the event-unit identity, schedule/status/location, periods, play-by-play, and two team items with results, coaches, and athletes. Athlete records expose names, shirt numbers, position entries, and a `STARTER` flag; goal actions expose scorer/assist roles. The result JSON did not contain a formation key, but the official Start List view rendered a formation for each team without making another JSON request.
+- The competition configuration includes code `OG2024`, timezone `Europe/Paris`, and path `paris-2024`, but no explicit `competition.name` or `season` properties. The page title identifies Paris 2024 Olympics.
+- The successful response included `Access-Control-Allow-Origin: *`, but it was requested by the schedule page in a same-origin browser context. Access from the selected application runtime remains unverified. Revalidate it after framework selection and before integration; do not treat the header alone as proof that the app can load the resource.
+- The user has authorized the official site's football schedule/detail pages and their requests. No non-Olympics source was used. Do not implement a guessed parser or bypass access controls.
+- The page's displayed match time changed with the browser timezone while the raw ISO timestamp remained fixed. Use raw source timestamps for generated output; do not parse localized time labels.
+- Source-to-record decisions still need approval for placeholder exclusion, mapping ordered teams to `home`/`away`, stoppage-time minute conversion, goal `type` categories, DOM extraction of formation, and competition/round labels. A server-side adapter is a possible architecture only if it accesses the approved source through a permitted method; it does not resolve these mapping decisions.
 
 ### Generated output
 
@@ -127,8 +133,8 @@ All transient state is held in memory. The ordering algorithm and stable tie-bre
 ## 12. Testing strategy
 
 - **Mapping/schema tests:** verify exact output keys, nesting, and primitive types against `docs/example.json`; do not treat its LaLiga facts as Olympic fixtures.
-- **Classification tests:** use verified official-source entries once accessible; test non-football exclusion and ambiguous classifications.
-- **Parser tests:** derive fixtures from an inspected official response with provenance. Do not fabricate Olympic match records.
+- **Classification tests:** use verified official-source entries; test non-football exclusion and ambiguous classifications.
+- **Parser tests:** derive fixtures from inspected official responses with provenance. Do not fabricate Olympic match records. If formation is extracted from the rendered page, test it separately from the result JSON parser.
 - **Determinism tests:** identical captured source input yields identical output and ordering.
 - **Coverage/deduplication tests:** reconcile against the official schedule after an approved identity rule exists.
 - **Error tests:** retrieval failure, malformed source, empty results, missing fields, and unsupported source shape.
@@ -148,10 +154,12 @@ No test/build command can currently be confirmed because the repository has no a
 
 | Risk | Impact | Mitigation / gate |
 |---|---|---|
-| Official URL returns 403 in discovery. | No verified data access or parser can be designed; core function may be blocked. | Validate permitted access in the intended runtime before implementing retrieval; stop if blocked. |
-| Sample record includes fields not verified in the official schedule (for example lineup, scorers, and half-time score). | Cannot faithfully populate the sample shape without another approved source or missing-field rule. | Inspect official data first; get explicit approval for the handling rule before mapping/export. |
-| Example has no match identifier. | Deduplication and exact schedule reconciliation may be ambiguous. | Agree on an identity rule grounded in actual official fields. |
-| Browser cross-origin or source access restrictions. | Browser-only retrieval may fail. | Validate first; evaluate a constrained server-side adapter only for permitted access. |
+| Standard/headless requests returned 403, while headed Chromium succeeded. | Retrieval behavior may differ in the eventual application runtime. | Revalidate in the selected runtime before source integration; do not bypass access controls. |
+| Formation is rendered on the official Start List view but was not present as a key in the inspected result JSON. | A JSON-only adapter cannot populate the sample's formation field without deriving or omitting it. | Prefer extracting the official rendered formation; get approval before implementing DOM parsing or a different missing-field policy. |
+| The 60-row start list includes 58 finished matches and two empty rescheduled medal placeholders. | Including placeholders as matches would create records without teams or results. | Agree whether to exclude the two placeholders and document the schedule reconciliation rule. |
+| The sample's home/away sides, scorer type, and numeric minute do not exactly match the source's team ordering, action codes, and stoppage-time strings. | A mapper could silently transform or misrepresent source facts. | Approve explicit source-to-output conversions before mapping/export. |
+| The 58 grid rows contain 21 repeated copies, while the detailed event-unit codes are unique. | Grid rows alone are unsuitable for unique-match coverage checks. | Use the official event-unit code internally for identity and reconcile against the detailed schedule inventory. |
+| Browser cross-origin or source access restrictions. | Browser-only retrieval may fail despite the observed same-origin page request. | Validate first; evaluate a constrained server-side adapter only for a permitted route. |
 | No application scaffold or dependency metadata exists. | Versions, commands, and architecture conventions are not established. | Approve framework, then scaffold and pin compatible supported versions as a separate task. |
 
 ## 15. Decisions requiring approval
@@ -163,3 +171,4 @@ No test/build command can currently be confirmed because the repository has no a
 5. Confirm whether a constrained server-side adapter is acceptable if browser access is not viable, provided it accesses only the official source through a permitted method.
 6. Decide whether the bonus comparison feature is in scope and provide API details if so.
 7. Approve deterministic ordering details, including timezone interpretation and tie-breaking, after actual schedule data is available.
+8. Confirm the mapping decisions for the two rescheduled medal placeholders, side ordering, scorer minute/type, DOM-derived formations, and competition/round labels.
