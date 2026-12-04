@@ -207,7 +207,7 @@ Keep the event-unit code as internal identity and coverage data; do not add it o
 | Chrome extension | Strong fit for a graphical interface, user-triggered workflows, and export; could be convenient if QA work is already browser-based. | Chrome-only distribution and permissions add scope; a content-script approach depends on the source page and extension permissions. No requirement currently needs browser integration. |
 | CLI | Can provide repeatable processing and excellent machine-readable export; a terminal can report progress and errors. | Least direct fit for the explicit visual-review and inspectable-match-data criteria. A terminal UI could meet some interface needs, but would need additional design to make comparison/review clear. |
 
-**Recommendation:** a web application is the best fit for the stated acceptance criteria because the primary workflow emphasizes a user interface, visual review, inspectable source data, and JSON export. This recommendation is conditional on validating a compliant retrieval path for the official schedule; if browser access is not feasible, compare a small server-side retrieval component or revisit the application format during technical planning. This is a recommendation, not an approved stack or implementation decision.
+**Recommendation:** a web application is the best fit for the stated acceptance criteria because the primary workflow emphasizes a user interface, visual review, inspectable source data, and JSON export. The web format and Angular with TypeScript were approved for the scaffold in TASK-005. This remains conditional on validating a compliant retrieval path for the official schedule; if browser access is not feasible, evaluate a small server-side retrieval component before reconsidering the application format.
 
 ## 12. Open questions
 
@@ -219,4 +219,4 @@ Keep the event-unit code as internal identity and coverage data; do not add it o
 - No behavior is assumed for resolving the open questions above.
 - The supplied sample's content is illustrative, not Olympic match data.
 - The official schedule and one detailed match response are verified; field consistency across all fixtures and access from the selected application runtime remain unverified.
-- The proposed web-application format remains subject to user approval and technical validation.
+- The web-application format and Angular with TypeScript are approved; official-source access from the application runtime remains to be validated.

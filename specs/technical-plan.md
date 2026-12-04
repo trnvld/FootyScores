@@ -25,17 +25,18 @@ Keep the domain transformation independent of browser components and network tra
 
 | Area | Proposal | Rationale / evidence |
 |---|---|---|
-| Application format | Web application | Best match for the approved specification's visible review, inspection, and JSON-export workflow. |
-| Framework | Angular with TypeScript (candidate for approval) | The repository's tracked `.gitignore` already excludes Angular, TypeScript, and Node build artifacts. However, the repository contains no `package.json`, lockfile, `angular.json`, TypeScript config, or application source, so no established stack or version can be confirmed. |
-| Dependencies | Use the framework and platform APIs first; add no parser, state, or schema package until the actual source format demonstrates a need. | Keeps the dependency set small and avoids choosing tools for an unobserved schedule representation. |
-| Versions | Select and pin currently supported compatible versions only after the framework choice is approved and the project is scaffolded. | No dependency manifest or lockfile exists from which to inherit versions. |
+| Application format | Web application (approved) | Best match for the approved specification's visible review, inspection, and JSON-export workflow. |
+| Framework | Angular with TypeScript (approved) | The repository's tracked `.gitignore` already excludes Angular, TypeScript, and Node build artifacts. The repository had no `package.json`, lockfile, `angular.json`, TypeScript config, or application source, so there was no established stack or version to inherit. |
+| Dependencies | Use the framework and platform APIs first; add no parser, state, schema, form, or routing package until an approved feature requires it. | Keeps the dependency set small; the initial shell has no form, navigation, or schedule behavior. |
+| Versions | Node 26.13.1 and npm 11.20.0; Angular core 22.3.2, CLI/build/compiler-cli 22.3.0, TypeScript 6.0.3, and Vitest 5.1.2. The lockfile pins resolved versions. | Verified locally; the Angular CLI engine supports Node `>=26.0.0` and npm `>=8.0.0`. |
 
-Angular is a proposal, not an existing project convention or an approved implementation decision. If the `.gitignore` entries were not intended to signal Angular, framework selection should be revisited before implementation.
+Angular is an approved project choice, not a pre-existing repository convention.
 
 ## 4. Project structure
 
 Proposed logical areas (adapt to the approved scaffold):
 
+- Create the workspace in `web/` to preserve the existing root `README.md` and keep application files separate from `docs/` and `specs/`.
 - `schedule-source`: official-source transport and source provenance.
 - `schedule-parser`: parsing and football classification for the observed source format.
 - `match-model`: typed source-derived and generated-record models, validation, mapping, ordering, and coverage diagnostics.
@@ -146,7 +147,7 @@ All transient state is held in memory. The ordering algorithm and stable tie-bre
 - **UI/export tests:** trigger load, inspect source and generated record, verify loading/empty/error states, and validate exported JSON against the approved contract.
 - **API-comparison tests:** only if the bonus is approved and the API contract is available.
 
-No test/build command can currently be confirmed because the repository has no application manifest or test configuration.
+The Angular workspace provides `npm start`, `npm run build`, and `npm test` scripts in `web/package.json`. Verified from the repository root with `npm ci --prefix .\web`, `npm run build --prefix .\web`, and `npm test --prefix .\web -- --watch=false`; all completed successfully.
 
 ## 13. Deployment and environments
 
@@ -165,10 +166,7 @@ No test/build command can currently be confirmed because the repository has no a
 | The sample's home/away sides, scorer type, and numeric minute do not exactly match the source's team ordering, action codes, and stoppage-time strings. | A mapper could silently transform or misrepresent source facts. | Implement the approved mappings from `specs/specification.md` and test that unsupported distinctions are not inferred. |
 | The 58 grid rows contain 21 repeated copies, while the detailed event-unit codes are unique. | Grid rows alone are unsuitable for unique-match coverage checks. | Use the official event-unit code internally for identity and reconcile against the detailed schedule inventory. |
 | Browser cross-origin or source access restrictions. | Browser-only retrieval may fail despite the observed same-origin page request. | Validate first; evaluate a constrained server-side adapter only for a permitted route. |
-| No application scaffold or dependency metadata exists. | Versions, commands, and architecture conventions are not established. | Approve framework, then scaffold and pin compatible supported versions as a separate task. |
-
 ## 15. Decisions requiring approval
 
-1. Confirm the web-application format and whether Angular with TypeScript is an acceptable framework proposal.
-2. Confirm whether a constrained server-side adapter is acceptable if browser access is not viable, provided it accesses only the official source through a permitted method.
-3. Decide whether the bonus comparison feature is in scope and provide API details if so.
+1. Confirm whether a constrained server-side adapter is acceptable if browser access is not viable, provided it accesses only the official source through a permitted method.
+2. Decide whether the bonus comparison feature is in scope and provide API details if so.

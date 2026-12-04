@@ -67,17 +67,17 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-005 — Selecting the framework and creating the application scaffold
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Confirm the web application and framework direction, then establish a minimal buildable project.
 - **Scope:** Confirm or revise Angular with TypeScript; select supported compatible versions; create a minimal scaffold and standard development/test commands. Do not add feature behavior in this setup task.
 - **Expected files/areas:** Application manifest, lockfile, framework configuration, and minimal source/test scaffold (paths determined by the approved framework).
 - **Dependencies:** TASK-001, TASK-002.
 - **Acceptance criteria:**
-  - [ ] Application format and framework are explicitly approved.
-  - [ ] Dependency versions are pinned in the project's package metadata/lockfile.
-  - [ ] A clean dependency install and minimal build/test command succeed.
-  - [ ] No unneeded runtime or parser dependencies are introduced.
-- **Tests and verification:** Run the scaffold's documented clean install, build, and test commands; record exact commands and results.
+  - [x] Web application and Angular with TypeScript are explicitly approved.
+  - [x] Dependency versions are pinned in `web/package.json` and `web/package-lock.json`.
+  - [x] Clean dependency install, production build, and scaffold tests succeed.
+  - [x] No unneeded Forms, Router, or parser runtime dependency is included.
+- **Tests and verification:** With Node 26.13.1/npm 11.20.0, `npm ci --prefix .\web`, `npm run build --prefix .\web`, and `npm test --prefix .\web -- --watch=false` all passed; 1 test file and 2 tests passed.
 - **Requirement traceability:** FR-001, NFR-003.
 
 ### TASK-006 — Retrieving, parsing, and classifying schedule entries
