@@ -7,6 +7,7 @@ import type {
 } from './schedule-source/official-source.models';
 import {
   parseOfficialDaySchedule,
+  parseOfficialFormations,
   parseOfficialGrid,
   parseOfficialStartList,
 } from './schedule-source/official-source.parsers';
@@ -23,15 +24,16 @@ const sourceMatch = (() => {
   return match;
 })();
 
-function formationValue(label: string): string {
-  const match = /^Formation\s+(.+)$/.exec(label);
-  if (!match) {
-    throw new Error(`Fixture formation label is invalid: ${label}`);
-  }
-  return match[1];
-}
+const resultFormations = parseOfficialFormations(verifiedSource.result, sourceMatch.teams);
 
 function officialInventory(includeFormations = true): OfficialScheduleInventory {
+  let formations: readonly [string, string] | null = null;
+  if (includeFormations && resultFormations.kind !== 'success') {
+    throw new Error(`Fixture result formations are unavailable: ${resultFormations.message}`);
+  }
+  if (includeFormations && resultFormations.kind === 'success') {
+    formations = resultFormations.formations;
+  }
   const candidate: OfficialMatchCandidate = {
     eventUnitCode: sourceMatch.eventUnitCode,
     gender: sourceMatch.gender,
@@ -44,14 +46,9 @@ function officialInventory(includeFormations = true): OfficialScheduleInventory 
     },
     teams: sourceMatch.teams,
     result: verifiedSource.result,
-    formations: includeFormations
-      ? [
-          formationValue(verifiedSource.startListPage.formations[0]),
-          formationValue(verifiedSource.startListPage.formations[1]),
-        ]
-      : null,
+    formations,
     ...(!includeFormations
-      ? { formationError: 'The official Start List formation was unavailable' }
+      ? { formationError: 'The official result did not provide formation values' }
       : {}),
     provenance: {
       grid: verifiedSource.source.gridUrl,
@@ -201,6 +198,6 @@ describe('App', () => {
     );
     expect(
       fixture.nativeElement.querySelector('.source-details .json-panel')?.textContent,
-    ).toContain('The official Start List formation was unavailable');
+    ).toContain('The official result did not provide formation values');
   });
 });

@@ -31,15 +31,14 @@
 
   @if (state() === 'idle') {
     <p class="notice" role="status" aria-live="polite">
-      Start the local formation collector with <code>npm start --prefix .\collector</code>, then
-      load the official schedule.
+      Match formations are read from the official result JSON; no separate collector needs to be
+      started.
     </p>
   }
 
   @if (state() === 'loading') {
     <p class="notice" role="status" aria-live="polite">
-      Retrieving the official schedule, results, and team formations. The collector opens official
-      match pages in a headed browser.
+      Retrieving the official schedule and match results, including team formations.
     </p>
   }
 
@@ -47,7 +46,7 @@
     <section class="error-panel" role="alert" aria-labelledby="error-heading">
       <h2 id="error-heading">Schedule could not be loaded</h2>
       <p>{{ errorMessage() }}</p>
-      <p>Check the official source connection and local formation collector, then try again.</p>
+      <p>Check the connection to the official data source, then try again.</p>
     </section>
   }
 

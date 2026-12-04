@@ -8,6 +8,10 @@ import {
   OfficialStartListMatch,
 } from './official-source.models';
 
+export type OfficialFormationParseResult =
+  | { kind: 'success'; formations: readonly [string, string] }
+  | { kind: 'unavailable'; message: string };
+
 export interface ParsedStartList {
   matches: readonly OfficialStartListMatch[];
   excluded: readonly OfficialExcludedUnit[];
@@ -23,6 +27,10 @@ function object(value: unknown, path: string): JsonObject {
     throw new Error(`Expected an object at ${path}`);
   }
   return value as JsonObject;
+}
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function array(value: unknown, path: string): readonly unknown[] {
@@ -148,7 +156,10 @@ export function parseOfficialGrid(payload: unknown): readonly OfficialGridEntry[
 
     const event = requiredObject(row, 'event', path);
     footballRows.push({
-      gender: gender(requiredString(event, 'description', `${path}.event`), `${path}.event.description`),
+      gender: gender(
+        requiredString(event, 'description', `${path}.event`),
+        `${path}.event.description`,
+      ),
       timestamp: validateTimestamp(requiredString(row, 'dateTime', path), `${path}.dateTime`),
       eventCode: requiredString(event, 'code', `${path}.event`),
     });
@@ -193,9 +204,7 @@ export function parseOfficialStartList(payload: unknown): ParsedStartList {
     }
 
     const teams = orderedPair(
-      starts.map((team, teamIndex) =>
-        parseTeam(team, `${path}.start[${teamIndex}]`, 'sortOrder'),
-      ),
+      starts.map((team, teamIndex) => parseTeam(team, `${path}.start[${teamIndex}]`, 'sortOrder')),
       `${path}.start`,
     );
     matches.push({
@@ -276,7 +285,9 @@ export function parseOfficialResult(
   const results = requiredObject(root, 'results', 'result');
   const eventUnitCode = requiredString(results, 'eventUnitCode', 'result.results');
   if (eventUnitCode !== expectedEventUnitCode) {
-    throw new Error(`Result event-unit mismatch: expected ${expectedEventUnitCode}, got ${eventUnitCode}`);
+    throw new Error(
+      `Result event-unit mismatch: expected ${expectedEventUnitCode}, got ${eventUnitCode}`,
+    );
   }
   const status = requiredObject(results, 'status', 'result.results');
   requiredString(status, 'code', 'result.results.status');
@@ -302,10 +313,77 @@ export function parseOfficialResult(
     resultTeams[0].code !== expectedTeams[0].code ||
     resultTeams[1].code !== expectedTeams[1].code
   ) {
-    throw new Error(`Result teams do not match the official start-list order for ${expectedEventUnitCode}`);
+    throw new Error(
+      `Result teams do not match the official start-list order for ${expectedEventUnitCode}`,
+    );
   }
 
   return root;
+}
+
+export function parseOfficialFormations(
+  payload: unknown,
+  expectedTeams: readonly [OfficialSourceTeam, OfficialSourceTeam],
+): OfficialFormationParseResult {
+  const unavailable = (message: string): OfficialFormationParseResult => ({
+    kind: 'unavailable',
+    message,
+  });
+  if (!isJsonObject(payload) || !isJsonObject(payload['results'])) {
+    return unavailable('Official result does not contain a valid results object');
+  }
+
+  const items = payload['results']['items'];
+  if (!Array.isArray(items) || items.length !== 2) {
+    return unavailable('Official result does not contain exactly two team items');
+  }
+
+  const expectedCodes = new Set(expectedTeams.map(({ code }) => code));
+  if (expectedCodes.size !== 2) {
+    return unavailable('Expected team identities are ambiguous');
+  }
+
+  const formationByTeamCode = new Map<string, string>();
+  for (const [index, item] of items.entries()) {
+    if (!isJsonObject(item)) {
+      return unavailable(`Official result team item ${index} is invalid`);
+    }
+    const teamCode = item['teamCode'];
+    if (typeof teamCode !== 'string' || !expectedCodes.has(teamCode)) {
+      return unavailable(`Official result contains an unexpected team at item ${index}`);
+    }
+    if (formationByTeamCode.has(teamCode)) {
+      return unavailable(`Official result contains a duplicate team: ${teamCode}`);
+    }
+
+    const entries = item['eventUnitEntries'];
+    if (!Array.isArray(entries)) {
+      return unavailable(`Official result has no event-unit entries for team ${teamCode}`);
+    }
+    const formationEntries = entries.filter(
+      (entry) => isJsonObject(entry) && entry['eue_code'] === 'FORMATION',
+    );
+    if (formationEntries.length !== 1) {
+      return unavailable(`Official result must contain exactly one formation for team ${teamCode}`);
+    }
+
+    const formation = formationEntries[0]['eue_value'];
+    if (typeof formation !== 'string' || formation.trim() === '') {
+      return unavailable(`Official result contains an invalid formation for team ${teamCode}`);
+    }
+    formationByTeamCode.set(teamCode, formation);
+  }
+
+  const firstFormation = formationByTeamCode.get(expectedTeams[0].code);
+  const secondFormation = formationByTeamCode.get(expectedTeams[1].code);
+  if (firstFormation === undefined || secondFormation === undefined) {
+    return unavailable('Official result does not contain formations for both expected teams');
+  }
+
+  return {
+    kind: 'success',
+    formations: [firstFormation, secondFormation],
+  };
 }
 
 export function assertScheduleReconciliation(

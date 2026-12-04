@@ -4,6 +4,7 @@ import { assertSameTeamCodes, OfficialScheduleSource } from './official-schedule
 import {
   assertScheduleReconciliation,
   parseOfficialDaySchedule,
+  parseOfficialFormations,
   parseOfficialGrid,
   parseOfficialResult,
   parseOfficialStartList,
@@ -66,12 +67,34 @@ describe('official schedule source parsers', () => {
     const result = parseOfficialResult(fixture.result, code, match.teams);
     expect(result['results']).toBeDefined();
     expect(result['positions']).toHaveLength(4);
+    expect(parseOfficialFormations(result, match.teams)).toEqual({
+      kind: 'success',
+      formations: ['4-4-2', '4-2-3-1'],
+    });
+  });
+
+  it('keeps a match loadable when official result JSON has no formation entry', () => {
+    const startList = parseOfficialStartList(fixture.startList);
+    const code = fixture.day.units[0].id;
+    const match = startList.matches.find((entry) => entry.eventUnitCode === code);
+    expect(match).toBeDefined();
+    if (!match) {
+      throw new Error(`Fixture start-list entry is missing: ${code}`);
+    }
+
+    const result = structuredClone(fixture.result);
+    result.results.items[0].eventUnitEntries = result.results.items[0].eventUnitEntries.filter(
+      (entry) => entry.eue_code !== 'FORMATION',
+    );
+    const parsedResult = parseOfficialResult(result, code, match.teams);
+    expect(parseOfficialFormations(parsedResult, match.teams)).toMatchObject({
+      kind: 'unavailable',
+      message: expect.stringContaining(match.teams[0].code),
+    });
   });
 
   it('rejects unsupported, ambiguous, and mismatched source records', () => {
-    expect(() =>
-      parseOfficialGrid({ competition_schedule: [{ discipline: {} }] }),
-    ).toThrow(
+    expect(() => parseOfficialGrid({ competition_schedule: [{ discipline: {} }] })).toThrow(
       /discipline\.code/,
     );
     expect(() =>

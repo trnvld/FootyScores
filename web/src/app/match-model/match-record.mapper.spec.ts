@@ -208,7 +208,7 @@ describe('official match record mapping', () => {
     const incompleteCandidate: OfficialMatchCandidate = {
       ...candidate,
       formations: null,
-      formationError: 'The official Start List formation was unavailable',
+      formationError: 'The official result did not provide formation values',
     };
     const generation = generateMatchRecords(inventoryFor([incompleteCandidate]));
     const evaluation = generation.evaluations[0];

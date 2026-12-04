@@ -38,21 +38,6 @@ export interface OfficialDayUnit {
   teams: readonly [OfficialSourceTeam, OfficialSourceTeam];
 }
 
-export interface OfficialCollectorTeam {
-  code: string;
-  name: string;
-  formation: string;
-}
-
-export interface OfficialFormationInput {
-  eventUnitCode: string;
-  detailUrl: string;
-  teams: readonly [
-    Pick<OfficialSourceTeam, 'code' | 'name'>,
-    Pick<OfficialSourceTeam, 'code' | 'name'>,
-  ];
-}
-
 export interface OfficialMatchCandidate {
   eventUnitCode: string;
   gender: OfficialGender;
