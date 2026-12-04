@@ -103,6 +103,7 @@ The output sample has no match-identifier field or null/omission convention. Use
 - The event-unit code is for internal identity/coverage only; the sample record has no match-identifier field. No API URL or route template has been specified.
 - Display source-request provenance separately from the generated object and exported array; do not infer a FootyScores API request URL or method from the response example.
 - Sort by the instant represented by the official kickoff timestamp, respecting its explicit offset, ascending; break ties by event-unit code in ascending lexical order. Do not use browser-local display time.
+- For null-filled export candidates with invalid/missing kickoff times, follow valid timestamps and order by event-unit code; append eligible codes with no candidate in lexical code order.
 - The bonus API comparison is deferred until the tested API's URL, authentication, and comparison contract are supplied and the feature is approved.
 
 ## 8. State and data flow

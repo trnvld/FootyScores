@@ -218,18 +218,18 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 
 ### TASK-014 — Documenting retrieval, ordering, assumptions, and limitations
 
-- **Status:** Not started
+- **Status:** Done
 - **Goal:** Provide final QA-facing documentation for reproducibility and safe use after the review workflow is established.
 - **Scope:** Document the actual official-source access and parsing method, football classification, field mapping, output contract, ordering, missing/inconsistent data handling, source-request display, complete-only and null-filled individual/collection exports, and known limitations. Clarify that the expected API endpoint is the match JSON object; the assignment does not define an HTTP method or route.
 - **Expected files/areas:** Project documentation and approved workflow documents.
 - **Dependencies:** TASK-002, TASK-003, TASK-004, TASK-006, TASK-007, TASK-009, TASK-011, TASK-012, and TASK-013.
 - **Acceptance criteria:**
-  - [ ] Retrieval/parsing, source provenance, and the TASK-011 source-request display are documented accurately.
-  - [ ] Individual and collection download behavior from TASK-012 and TASK-013 is documented accurately.
-  - [ ] Ordering, mapping, output contract, and missing/inconsistent-data behavior match the implementation.
-  - [ ] Assumptions, access limitations, unsupported fields, and the absence of an assigned HTTP method/route are explicit; no route is invented.
-  - [ ] `docs/project-description.md` and `docs/example.json` remain unchanged.
-- **Tests and verification:** Review documentation against source behavior, approved contracts, exported output, and the TASK-011/TASK-012 UI.
+  - [x] Retrieval/parsing, source provenance, and the TASK-011 source-request display are documented accurately.
+  - [x] Individual and collection download behavior from TASK-012 and TASK-013 is documented accurately.
+  - [x] Ordering, mapping, output contract, and missing/inconsistent-data behavior match the implementation.
+  - [x] Assumptions, access limitations, unsupported fields, and the absence of an assigned HTTP method/route are explicit; no route is invented.
+  - [x] `docs/project-description.md` and `docs/example.json` remain unchanged.
+- **Tests and verification:** Reviewed the project README against the source adapter, mapper, exporters, approved specification, and UI. `npx prettier --check .\README.md .\web\README.md .\specs\specification.md .\specs\technical-plan.md .\specs\tasks.md` and `git diff --check` passed. No automated documentation tests are configured.
 - **Requirement traceability:** FR-011, FR-013, FR-014, and FR-015, alongside the expected match JSON contract in FR-005/FR-007/FR-009.
 
 ## Milestones
@@ -238,7 +238,7 @@ TASK-001 through TASK-004 are framework-independent discovery and contract decis
 2. **Approved data rules:** TASK-003 and TASK-004 complete.
 3. **Application and core generation:** TASK-005 through TASK-007 complete.
 4. **Review and export:** TASK-008 and TASK-009 complete.
-5. **Documented handoff:** TASK-011 source-request display, TASK-012 complete-match downloads, and TASK-013 null-filled exports are complete; finish TASK-014 documentation.
+5. **Documented handoff:** TASK-011 source-request display, TASK-012 complete-match downloads, TASK-013 null-filled exports, and TASK-014 documentation are complete.
 
 ## Blockers and decisions
 
